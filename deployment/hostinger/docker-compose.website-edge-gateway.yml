@@ -1,0 +1,36 @@
+name: edge-gateway
+
+services:
+  gateway:
+    image: caddy:2.10.2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    configs:
+      - source: fengzhanhong_website_caddyfile
+        target: /etc/caddy/Caddyfile
+    volumes:
+      - caddy-certificate-data:/data
+      - caddy-runtime-config:/config
+    networks:
+      - fengzhanhong-website-ingress
+
+configs:
+  fengzhanhong_website_caddyfile:
+    content: |
+      fengzhanhong.com {
+        reverse_proxy fengzhanhong-company-website:3000
+      }
+
+      www.fengzhanhong.com {
+        redir https://fengzhanhong.com{uri} permanent
+      }
+
+networks:
+  fengzhanhong-website-ingress:
+    name: fengzhanhong-website-ingress
+
+volumes:
+  caddy-certificate-data:
+  caddy-runtime-config:

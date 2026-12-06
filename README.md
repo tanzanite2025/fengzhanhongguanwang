@@ -55,6 +55,21 @@ npm test 需要运行中的本地官网和 Docker。测试会验证产品管理�
 
 Docker 使用 Node.js 运行 Nuxt 服务端渲染应用。SQLite 产品数据库和上传图片保存在 Docker 持久卷中；docker compose down 不会删除产品资料。网站不提供购物车、订单或支付功能。
 
+### Hostinger 生产部署
+
+生产环境有两个 Compose 项目。将 `deployment/hostinger/docker-compose.website-edge-gateway.yml` 放在 VPS 的 `/docker/edge-gateway/docker-compose.yml`，先用 `docker compose up -d` 启动 Caddy 并创建官网入口网络。Caddy 监听 80 和 443，处理 `fengzhanhong.com` 的 HTTPS，并将 `www.fengzhanhong.com` 重定向至主域名。
+
+将 `deployment/hostinger/docker-compose.fengzhanhong-production-website.yml` 放在 VPS 的 `/docker/fengzhanhong-company-website/docker-compose.yml`。在同目录的 `.env` 中设置 `FENGZHANHONG_WEBSITE_RELEASE`（GitHub 上已推送的完整提交 SHA）、`NUXT_ADMIN_USERNAME`、`NUXT_ADMIN_PASSWORD` 和 `NUXT_ADMIN_SESSION_SECRET`。密码用于首次创建数据库中的管理员，后续通过后台修改。
+
+在 VPS 的官网项目目录执行以下命令。Hostinger Docker 管理器可以查看容器状态，首次部署和更新都先在 VPS 上显式构建镜像。
+
+    cd /docker/fengzhanhong-company-website
+    docker compose config --quiet
+    docker compose build company-website
+    docker compose up -d --no-build --wait --wait-timeout 120
+
+官网只通过 Docker 网络接受 Caddy 转发。产品目录 API 通过容器健康检查后，备份服务才会启动。更新后，用正式域名验证首页、`/api/health`、`/products/` 和 `/admin`。上一版镜像仍在时可将环境文件里的发布 SHA 改回上一版并重新启动；如果涉及数据库迁移，先检查版本兼容性及部署前的备份。
+
 ### 后台账号管理
 
 进入 /admin 后，在“账号与安全”中修改当前密码或管理后台账号。系统负责人可以创建系统负责人和内容管理员、重置密码、停用或删除账号；内容管理员可以维护产品并修改自己的密码。系统会阻止停用或删除最后一个可用的系统负责人。密码以 scrypt 哈希保存在 SQLite 中，密码重置或停用账号会立即撤销其后台会话。

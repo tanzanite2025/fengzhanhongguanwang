@@ -1,0 +1,107 @@
+name: fengzhanhong-company-website
+
+x-website-image: &website-image fengzhanhong-company-website:${FENGZHANHONG_WEBSITE_RELEASE:?Set the Git commit SHA}
+
+x-website-storage-environment: &website-storage-environment
+  NUXT_PRODUCT_DATABASE_PATH: /data/company-website-products.sqlite
+  NUXT_PRODUCT_UPLOAD_DIRECTORY: /data/company-product-images
+
+x-website-container-defaults: &website-container-defaults
+  read_only: true
+  tmpfs:
+    - /tmp:rw,noexec,nosuid,size=32m,mode=1777
+  cap_drop:
+    - ALL
+  security_opt:
+    - no-new-privileges:true
+
+services:
+  company-website:
+    <<: *website-container-defaults
+    image: *website-image
+    build:
+      context: https://github.com/tanzanite2025/fengzhanhongguanwang.git#${FENGZHANHONG_WEBSITE_RELEASE}
+      dockerfile: Dockerfile
+    pull_policy: build
+    restart: unless-stopped
+    environment:
+      <<: *website-storage-environment
+      NUXT_ADMIN_USERNAME: ${NUXT_ADMIN_USERNAME:?Set the initial website administrator username}
+      NUXT_ADMIN_PASSWORD: ${NUXT_ADMIN_PASSWORD:?Set a unique initial website administrator password}
+      NUXT_ADMIN_SESSION_SECRET: ${NUXT_ADMIN_SESSION_SECRET:?Set a unique website session secret}
+      NUXT_ADMIN_TRUSTED_ORIGIN: https://fengzhanhong.com
+      NUXT_PUBLIC_SITE_ORIGIN: https://fengzhanhong.com
+    volumes:
+      - company-website-data:/data
+    networks:
+      fengzhanhong-website-ingress:
+        aliases:
+          - fengzhanhong-company-website
+    pids_limit: 96
+    mem_limit: 384m
+    cpus: 1.00
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3000/api/public/product-catalog').then((response) => process.exit(response.ok ? 0 : 1)).catch(() => process.exit(1))"
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
+
+  company-website-backup:
+    <<: *website-container-defaults
+    image: *website-image
+    pull_policy: never
+    command: ["node", "scripts/backup-company-website-data.mjs", "--schedule"]
+    environment:
+      <<: *website-storage-environment
+      WEBSITE_BACKUP_DIRECTORY: /backups
+      WEBSITE_BACKUP_INTERVAL_HOURS: ${WEBSITE_BACKUP_INTERVAL_HOURS:-24}
+      WEBSITE_BACKUP_RETENTION_DAYS: ${WEBSITE_BACKUP_RETENTION_DAYS:-14}
+    volumes:
+      - company-website-data:/data
+      - company-website-backups:/backups
+    network_mode: none
+    depends_on:
+      company-website:
+        condition: service_healthy
+    restart: unless-stopped
+    pids_limit: 64
+    mem_limit: 192m
+    cpus: 0.50
+    healthcheck:
+      disable: true
+
+  company-website-restore:
+    <<: *website-container-defaults
+    image: *website-image
+    pull_policy: never
+    profiles:
+      - maintenance
+    entrypoint: ["node", "scripts/restore-company-website-data.mjs"]
+    environment:
+      <<: *website-storage-environment
+      WEBSITE_BACKUP_DIRECTORY: /backups
+    volumes:
+      - company-website-data:/data
+      - company-website-backups:/backups
+    network_mode: none
+    pids_limit: 64
+    mem_limit: 192m
+    cpus: 0.50
+    healthcheck:
+      disable: true
+
+networks:
+  fengzhanhong-website-ingress:
+    name: fengzhanhong-website-ingress
+    external: true
+
+volumes:
+  company-website-data:
+    name: fengzhanhong-company-website-data
+  company-website-backups:
+    name: fengzhanhong-company-website-backups
