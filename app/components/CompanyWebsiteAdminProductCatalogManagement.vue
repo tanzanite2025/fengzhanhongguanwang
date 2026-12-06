@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowLeft, ArrowUpRight, ImagePlus, LogOut, Plus, Save, Trash2, UploadCloud } from '@lucide/vue';
+import { ImagePlus, Plus, Save, Trash2, UploadCloud } from '@lucide/vue';
 import type {
   CompanyProductAdminCatalogPayload,
   CompanyProductAdminCategory,
@@ -9,16 +9,12 @@ import type {
   CompanyProductSpecification,
 } from '~/types/company-product-catalog';
 
-definePageMeta({ layout: false });
-useSeoMeta({ title: '产品管理 | 风展红官网', robots: 'noindex, nofollow' });
-useHead({ htmlAttrs: { lang: 'zh-CN' } });
+const props = defineProps<{
+  section: 'products' | 'categories';
+}>();
 
-const authenticated = ref(false);
-const adminConfigured = ref(true);
-const username = ref('');
-const password = ref('');
-const currentAdminAccount = ref<{ id: string; username: string; role: 'owner' | 'admin' }>();
-const activePanel = ref<'products' | 'categories' | 'accounts'>('products');
+const { authenticated, currentAdminAccount } = useCompanyWebsiteAdminSessionState();
+const activeCatalogSection = computed(() => props.section);
 const categories = ref<CompanyProductAdminCategory[]>([]);
 const products = ref<CompanyProductAdminRecord[]>([]);
 const selectedCategoryId = ref('');
@@ -95,73 +91,16 @@ async function refreshCompanyProductAdminCatalog(): Promise<void> {
     const result = await $fetch<CompanyProductAdminCatalogPayload>('/api/admin/catalog');
     categories.value = result.categories;
     products.value = result.products;
-    adminConfigured.value = true;
   } catch (error) {
     if (error && typeof error === 'object' && 'statusCode' in error && Number(error.statusCode) === 401) {
       authenticated.value = false;
+      currentAdminAccount.value = undefined;
     } else {
       errorMessage.value = getProductAdminErrorMessage(error);
     }
   } finally {
     loading.value = false;
   }
-}
-
-async function checkCompanyProductAdminSession(): Promise<void> {
-  try {
-    const session = await $fetch<{
-      authenticated: boolean;
-      configured: boolean;
-      id: string;
-      username: string;
-      role: 'owner' | 'admin' | '';
-    }>('/api/admin/session');
-    adminConfigured.value = session.configured;
-    authenticated.value = session.authenticated;
-    currentAdminAccount.value = session.authenticated
-      ? { id: session.id, username: session.username, role: session.role as 'owner' | 'admin' }
-      : undefined;
-    if (session.authenticated) await refreshCompanyProductAdminCatalog();
-  } catch (error) {
-    errorMessage.value = getProductAdminErrorMessage(error);
-  }
-}
-
-async function loginToCompanyProductAdmin(): Promise<void> {
-  clearMessages();
-  saving.value = true;
-  try {
-    const session = await $fetch<{ id: string; username: string; role: 'owner' | 'admin' }>('/api/admin/login', {
-      method: 'POST',
-      body: { username: username.value, password: password.value },
-    });
-    password.value = '';
-    authenticated.value = true;
-    currentAdminAccount.value = session;
-    statusMessage.value = '';
-    await refreshCompanyProductAdminCatalog();
-  } catch (error) {
-    errorMessage.value = getProductAdminErrorMessage(error);
-  } finally {
-    saving.value = false;
-  }
-}
-
-async function logoutOfCompanyProductAdmin(): Promise<void> {
-  clearMessages();
-  await $fetch('/api/admin/logout', { method: 'POST' }).catch((error: unknown) => {
-    errorMessage.value = getProductAdminErrorMessage(error);
-  });
-  authenticated.value = false;
-  currentAdminAccount.value = undefined;
-}
-
-function returnToCompanyWebsiteAdminLoginAfterPasswordChange(): void {
-  username.value = currentAdminAccount.value?.username || username.value;
-  authenticated.value = false;
-  currentAdminAccount.value = undefined;
-  activePanel.value = 'products';
-  statusMessage.value = '密码已修改，请使用新密码重新登录。';
 }
 
 function startNewCompanyProductCategory(): void {
@@ -176,7 +115,6 @@ function startNewCompanyProductCategory(): void {
 
 function editCompanyProductCategory(category: CompanyProductAdminCategory): void {
   clearMessages();
-  activePanel.value = 'categories';
   isCreatingCategory.value = false;
   selectedCategoryId.value = category.id;
   Object.assign(categoryForm, {
@@ -209,7 +147,6 @@ function startNewCompanyWebsiteProduct(): void {
 
 function editCompanyWebsiteProduct(product: CompanyProductAdminRecord): void {
   clearMessages();
-  activePanel.value = 'products';
   isCreatingProduct.value = false;
   selectedProductId.value = product.id;
   Object.assign(productForm, {
@@ -332,71 +269,25 @@ function removeCompanyProductImage(index: number): void {
   productForm.images.splice(index, 1);
 }
 
-onMounted(checkCompanyProductAdminSession);
+onMounted(refreshCompanyProductAdminCatalog);
 </script>
 
 <template>
-  <main class="product-admin-page">
-    <section v-if="!authenticated" class="product-admin-login-shell">
-      <div class="product-admin-login-brand">
-        <img src="/images/fujian-fengzhanhong-company-wordmark.webp" alt="风展红复材" width="720" height="159">
-        <p>官网产品管理</p>
-      </div>
-      <form class="product-admin-login-card" @submit.prevent="loginToCompanyProductAdmin">
-        <span class="product-admin-kicker">FENGZHANHONG / CONTENT ADMIN</span>
-        <h1>产品后台</h1>
-        <p class="product-admin-muted">登录后管理产品分类、型号资料和展示图片。</p>
-        <div v-if="!adminConfigured" class="product-admin-warning">
-          后台尚未配置管理员账号。请在部署环境设置 NUXT_ADMIN_USERNAME、NUXT_ADMIN_PASSWORD 和 NUXT_ADMIN_SESSION_SECRET。
-        </div>
-        <label class="product-admin-field">
-          <span>管理员账号</span>
-          <input v-model="username" autocomplete="username" required>
-        </label>
-        <label class="product-admin-field">
-          <span>密码</span>
-          <input v-model="password" type="password" autocomplete="current-password" required>
-        </label>
-        <p v-if="errorMessage" class="product-admin-error">{{ errorMessage }}</p>
-        <p v-else-if="statusMessage" class="product-admin-success">{{ statusMessage }}</p>
-        <button class="product-admin-primary-button" type="submit" :disabled="saving || !adminConfigured">
-          {{ saving ? '正在登录…' : '登录管理后台' }}
-        </button>
-        <NuxtLink class="product-admin-back-link" to="/">
-          <ArrowLeft :size="15" aria-hidden="true" /> 返回官网
-        </NuxtLink>
-      </form>
-    </section>
+  <section class="product-admin-catalog">
+    <p v-if="errorMessage" class="product-admin-error product-admin-toast">{{ errorMessage }}</p>
+    <p v-else-if="statusMessage" class="product-admin-success product-admin-toast">{{ statusMessage }}</p>
+    <p v-if="loading" class="product-admin-loading">正在读取产品资料…</p>
 
-    <section v-else class="product-admin-dashboard">
-      <header class="product-admin-header">
-        <div class="product-admin-header__brand">
-          <img src="/images/fujian-fengzhanhong-company-wordmark.webp" alt="风展红复材" width="720" height="159">
-          <div><strong>官网内容管理</strong><span>产品目录与分类</span></div>
-        </div>
-        <div class="product-admin-header__actions">
-          <NuxtLink to="/products/" target="_blank">预览产品目录 <ArrowUpRight :size="14" aria-hidden="true" /></NuxtLink>
-          <button type="button" @click="logoutOfCompanyProductAdmin"><LogOut :size="15" aria-hidden="true" /> 退出</button>
-        </div>
-      </header>
+    <nav class="product-admin-tabs" aria-label="产品内容导航">
+      <NuxtLink to="/admin/products" :class="{ 'is-active': activeCatalogSection === 'products' }">
+        产品资料 <span>{{ products.length }}</span>
+      </NuxtLink>
+      <NuxtLink to="/admin/products/categories" :class="{ 'is-active': activeCatalogSection === 'categories' }">
+        产品分类 <span>{{ categories.length }}</span>
+      </NuxtLink>
+    </nav>
 
-      <div class="product-admin-content">
-        <div class="product-admin-heading-row">
-          <div><span class="product-admin-kicker">CONTENT WORKSPACE</span><h1>产品目录</h1><p>管理分类、中英文产品内容和展示图片。</p></div>
-          <div class="product-admin-stats"><span><strong>{{ categories.length }}</strong> 个分类</span><span><strong>{{ products.length }}</strong> 个产品</span></div>
-        </div>
-
-        <p v-if="errorMessage" class="product-admin-error product-admin-toast">{{ errorMessage }}</p>
-        <p v-else-if="statusMessage" class="product-admin-success product-admin-toast">{{ statusMessage }}</p>
-        <p v-if="loading" class="product-admin-loading">正在读取产品资料…</p>
-
-        <div class="product-admin-tabs" role="tablist" aria-label="产品管理模块">
-          <button :class="{ 'is-active': activePanel === 'products' }" type="button" role="tab" @click="activePanel = 'products'">产品 <span>{{ products.length }}</span></button>
-          <button :class="{ 'is-active': activePanel === 'categories' }" type="button" role="tab" @click="activePanel = 'categories'">分类 <span>{{ categories.length }}</span></button>
-          <button :class="{ 'is-active': activePanel === 'accounts' }" type="button" role="tab" @click="activePanel = 'accounts'">账号与安全</button>
-        </div>
-
-        <div v-if="activePanel === 'categories'" class="product-admin-workspace">
+    <div v-if="activeCatalogSection === 'categories'" class="product-admin-workspace">
           <aside class="product-admin-list-panel">
             <div class="product-admin-list-panel__heading"><strong>产品分类</strong><button type="button" @click="startNewCompanyProductCategory"><Plus :size="15" /> 新增分类</button></div>
             <button v-for="category in categories" :key="category.id" :class="['product-admin-list-item', { 'is-selected': selectedCategoryId === category.id && !isCreatingCategory }]" type="button" @click="editCompanyProductCategory(category)">
@@ -424,7 +315,7 @@ onMounted(checkCompanyProductAdminSession);
           <div v-else class="product-admin-empty-editor"><ImagePlus :size="28" /><h2>选择或新增分类</h2><p>分类用于组织产品目录，并可单独维护中英文介绍。</p></div>
         </div>
 
-        <div v-else-if="activePanel === 'products'" class="product-admin-workspace">
+    <div v-else class="product-admin-workspace">
           <aside class="product-admin-list-panel">
             <div class="product-admin-list-panel__heading"><strong>产品资料</strong><button type="button" @click="startNewCompanyWebsiteProduct"><Plus :size="15" /> 新增产品</button></div>
             <button v-for="product in products" :key="product.id" :class="['product-admin-list-item', { 'is-selected': selectedProductId === product.id && !isCreatingProduct }]" type="button" @click="editCompanyWebsiteProduct(product)">
@@ -482,12 +373,5 @@ onMounted(checkCompanyProductAdminSession);
           <div v-else class="product-admin-empty-editor"><ImagePlus :size="28" /><h2>选择或新增产品</h2><p>创建产品资料、录入型号规格并上传产品图片。</p><button class="product-admin-primary-button" type="button" @click="startNewCompanyWebsiteProduct"><Plus :size="16" /> 新增产品</button></div>
         </div>
 
-        <CompanyWebsiteAdminAccountManagement
-          v-else-if="currentAdminAccount"
-          :current-account="currentAdminAccount"
-          @password-changed="returnToCompanyWebsiteAdminLoginAfterPasswordChange"
-        />
-      </div>
-    </section>
-  </main>
+  </section>
 </template>
