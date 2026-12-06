@@ -1,0 +1,70 @@
+import {
+  getCompanyProductDatabase,
+  listPublishedCompanyProductCategories,
+  listPublishedCompanyProducts,
+} from '../utils/company-website-product-database';
+
+function escapeCompanyWebsiteSitemapValue(value: string): string {
+  return value
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&apos;');
+}
+
+export default defineEventHandler((event) => {
+  const runtimeConfig = useRuntimeConfig(event);
+  const baseUrl = String(
+    runtimeConfig.public.siteOrigin
+      || runtimeConfig.adminTrustedOrigin
+      || getRequestURL(event).origin,
+  ).replace(/\/$/, '');
+  const database = getCompanyProductDatabase(event);
+  const categories = listPublishedCompanyProductCategories(database, 'zh-CN');
+  const products = listPublishedCompanyProducts(database, 'zh-CN');
+
+  const urlEntries: string[] = [];
+  const addLocalizedUrl = (chinesePath: string, englishPath: string, priority: string): void => {
+    const chineseUrl = escapeCompanyWebsiteSitemapValue(`${baseUrl}${chinesePath}`);
+    const englishUrl = escapeCompanyWebsiteSitemapValue(`${baseUrl}${englishPath}`);
+    urlEntries.push(`
+  <url>
+    <loc>${chineseUrl}</loc>
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="${chineseUrl}" />
+    <xhtml:link rel="alternate" hreflang="en" href="${englishUrl}" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="${chineseUrl}" />
+    <changefreq>weekly</changefreq>
+    <priority>${priority}</priority>
+  </url>
+  <url>
+    <loc>${englishUrl}</loc>
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="${chineseUrl}" />
+    <xhtml:link rel="alternate" hreflang="en" href="${englishUrl}" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="${chineseUrl}" />
+    <changefreq>weekly</changefreq>
+    <priority>${priority}</priority>
+  </url>`);
+  };
+
+  addLocalizedUrl('/', '/en/', '1.0');
+  addLocalizedUrl('/products/', '/en/products/', '0.8');
+
+  for (const category of categories) {
+    addLocalizedUrl(`/products/${category.slug}/`, `/en/products/${category.slug}/`, '0.7');
+  }
+
+  for (const product of products) {
+    addLocalizedUrl(
+      `/products/${product.categorySlug}/${product.slug}/`,
+      `/en/products/${product.categorySlug}/${product.slug}/`,
+      product.featured ? '0.8' : '0.6',
+    );
+  }
+
+  setHeader(event, 'Content-Type', 'application/xml; charset=utf-8');
+  setHeader(event, 'Cache-Control', 'public, max-age=300');
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">${urlEntries.join('')}
+</urlset>`;
+});

@@ -1,0 +1,16 @@
+.nuxt
+.output
+node_modules
+dist
+.data
+.env
+.env.*
+!.env.example
+.env.local
+.env.production
+.playwright-cli
+output/
+backups
+.DS_Store
+Thumbs.db
+*.pptx

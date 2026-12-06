@@ -1,0 +1,27 @@
+{
+  "name": "fengzhanhong-composite-company-website",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "nuxt dev",
+    "build": "nuxt build",
+    "preview": "nuxt preview",
+    "typecheck": "nuxt prepare && vue-tsc --noEmit",
+    "test": "node --test --test-concurrency=1"
+  },
+  "dependencies": {
+    "@lucide/vue": "^1.88.0",
+    "better-sqlite3": "^12.11.1",
+    "nuxt": "^4.7.1",
+    "vue": "^3.5.43"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "^9.6.0",
+    "typescript": "^6.0.3",
+    "vue-tsc": "^3.3.8"
+  },
+  "overrides": {
+    "minimatch": "11.0.10",
+    "tar": "8.1.3"
+  }
+}

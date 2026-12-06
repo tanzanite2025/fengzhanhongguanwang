@@ -1,0 +1,109 @@
+name: fengzhanhong-company-website
+
+services:
+  company-website:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: fujian-fengzhanhong-company-website:local
+    ports:
+      - "${FENGZHANHONG_WEBSITE_PORT:-8088}:3000"
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: 3000
+      NUXT_PRODUCT_DATABASE_PATH: /data/company-website-products.sqlite
+      NUXT_PRODUCT_UPLOAD_DIRECTORY: /data/company-product-images
+      NUXT_ADMIN_USERNAME: ${NUXT_ADMIN_USERNAME:?Set NUXT_ADMIN_USERNAME in .env}
+      NUXT_ADMIN_PASSWORD: ${NUXT_ADMIN_PASSWORD:?Set NUXT_ADMIN_PASSWORD in .env}
+      NUXT_ADMIN_SESSION_SECRET: ${NUXT_ADMIN_SESSION_SECRET:?Set NUXT_ADMIN_SESSION_SECRET in .env}
+      NUXT_ADMIN_TRUSTED_ORIGIN: ${NUXT_ADMIN_TRUSTED_ORIGIN:-http://localhost:${FENGZHANHONG_WEBSITE_PORT:-8088}}
+      NUXT_PUBLIC_SITE_ORIGIN: ${NUXT_PUBLIC_SITE_ORIGIN:-http://localhost:${FENGZHANHONG_WEBSITE_PORT:-8088}}
+    volumes:
+      - company-website-data:/data
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=32m,mode=1777
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 96
+    mem_limit: 384m
+    cpus: 1.00
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3000/api/health').then((response) => process.exit(response.ok ? 0 : 1)).catch(() => process.exit(1))"
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
+
+  company-website-backup:
+    image: fujian-fengzhanhong-company-website:local
+    command:
+      - node
+      - scripts/backup-company-website-data.mjs
+      - --schedule
+    environment:
+      NUXT_PRODUCT_DATABASE_PATH: /data/company-website-products.sqlite
+      NUXT_PRODUCT_UPLOAD_DIRECTORY: /data/company-product-images
+      WEBSITE_BACKUP_DIRECTORY: /backups
+      WEBSITE_BACKUP_INTERVAL_HOURS: ${WEBSITE_BACKUP_INTERVAL_HOURS:-24}
+      WEBSITE_BACKUP_RETENTION_DAYS: ${WEBSITE_BACKUP_RETENTION_DAYS:-14}
+    volumes:
+      - company-website-data:/data
+      - company-website-backups:/backups
+    depends_on:
+      company-website:
+        condition: service_healthy
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=32m,mode=1777
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 64
+    mem_limit: 192m
+    cpus: 0.50
+    healthcheck:
+      disable: true
+
+  company-website-restore:
+    image: fujian-fengzhanhong-company-website:local
+    profiles:
+      - maintenance
+    entrypoint:
+      - node
+      - scripts/restore-company-website-data.mjs
+    environment:
+      NUXT_PRODUCT_DATABASE_PATH: /data/company-website-products.sqlite
+      NUXT_PRODUCT_UPLOAD_DIRECTORY: /data/company-product-images
+      WEBSITE_BACKUP_DIRECTORY: /backups
+    volumes:
+      - company-website-data:/data
+      - company-website-backups:/backups
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=32m,mode=1777
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 64
+    mem_limit: 192m
+    cpus: 0.50
+    healthcheck:
+      disable: true
+
+volumes:
+  company-website-data:
+    name: fengzhanhong-company-website-data
+  company-website-backups:
+    name: fengzhanhong-company-website-backups
