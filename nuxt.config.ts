@@ -19,6 +19,11 @@ export default defineNuxtConfig({
       external: ['better-sqlite3'],
     },
   },
+  vite: {
+    dev: {
+      sourcemap: { css: process.env.NODE_ENV !== 'production' },
+    },
+  },
   typescript: {
     strict: true,
   },
@@ -31,6 +36,11 @@ export default defineNuxtConfig({
         { name: 'theme-color', content: '#f5f6f4' },
         { name: 'color-scheme', content: 'light' },
       ],
+    },
+  },
+  hooks: {
+    'vite:extendConfig'(viteConfig) {
+      if (viteConfig.css) delete viteConfig.css.devSourcemap;
     },
   },
 });

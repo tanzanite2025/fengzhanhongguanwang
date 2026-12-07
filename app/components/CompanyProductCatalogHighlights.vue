@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { ArrowRight } from '@lucide/vue';
+import { ArrowRight, ArrowUpRight } from '@lucide/vue';
+import { getCompanyWebsitePublicProductPath } from '#shared/company-website-public-route-paths';
 import type { CompanyProductCatalogPayload, CompanyProductLocale } from '~/types/company-product-catalog';
 
 const props = defineProps<{
@@ -13,7 +14,6 @@ const { data } = await useAsyncData(
   }),
 );
 
-const websitePathPrefix = computed(() => props.locale === 'en' ? '/en' : '');
 </script>
 
 <template>
@@ -23,7 +23,7 @@ const websitePathPrefix = computed(() => props.locale === 'en' ? '/en' : '');
         v-for="category in data?.categories || []"
         :key="category.id"
         class="product-category-card"
-        :to="`${websitePathPrefix}/products/${category.slug}/`"
+        :to="getCompanyWebsitePublicProductPath(locale, category.slug)"
       >
         <span>{{ category.name }}</span>
         <span class="product-category-card__count">{{ category.productCount }} {{ locale === 'en' ? 'products' : '款产品' }}</span>
@@ -32,7 +32,7 @@ const websitePathPrefix = computed(() => props.locale === 'en' ? '/en' : '');
 
     <div v-if="data?.featuredProducts.length" class="product-grid">
       <article v-for="product in data.featuredProducts.slice(0, 4)" :key="product.id" class="product-item">
-        <NuxtLink class="product-item__link" :to="`${websitePathPrefix}/products/${product.categorySlug}/${product.slug}/`">
+        <NuxtLink class="product-item__link" :to="getCompanyWebsitePublicProductPath(locale, product.categorySlug, product.slug)">
           <div :class="['product-item__visual', { 'product-item__visual--manufacturing': product.categorySlug === 'pickleball' }]">
             <img
               :src="product.primaryImage"
@@ -42,6 +42,10 @@ const websitePathPrefix = computed(() => props.locale === 'en' ? '/en' : '');
               loading="lazy"
               decoding="async"
             >
+            <span class="product-item__view">
+              {{ locale === 'en' ? 'View specifications' : '查看产品规格' }}
+              <ArrowUpRight :size="14" aria-hidden="true" />
+            </span>
           </div>
           <div class="product-item__copy">
             <p class="product-item__category">{{ product.modelNumber || product.categoryName }}</p>
@@ -55,7 +59,7 @@ const websitePathPrefix = computed(() => props.locale === 'en' ? '/en' : '');
       </article>
     </div>
 
-    <NuxtLink class="product-all-link" :to="`${websitePathPrefix}/products/`">
+    <NuxtLink class="product-all-link" :to="getCompanyWebsitePublicProductPath(locale)">
       {{ locale === 'en' ? 'Browse all products' : '浏览全部产品' }}
       <ArrowRight :size="16" aria-hidden="true" />
     </NuxtLink>

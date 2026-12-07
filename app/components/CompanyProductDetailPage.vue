@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ArrowLeft, ArrowRight, ArrowUpRight } from '@lucide/vue';
+import { getCompanyWebsitePublicPagePath, getCompanyWebsitePublicProductPath } from '#shared/company-website-public-route-paths';
 import type { CompanyProductDetail, CompanyProductLocale } from '~/types/company-product-catalog';
 
 const props = defineProps<{
@@ -9,10 +10,12 @@ const props = defineProps<{
 }>();
 
 const isEnglish = computed(() => props.locale === 'en');
-const websitePathPrefix = computed(() => isEnglish.value ? '/en' : '');
 const getCompanyWebsiteAbsoluteUrl = useCompanyWebsiteAbsoluteUrl();
-const productDetailPath = computed(() => `${websitePathPrefix.value}/products/${props.categorySlug}/${props.productSlug}/`);
-const categoryPath = computed(() => `${websitePathPrefix.value}/products/${props.categorySlug}/`);
+const productDetailPath = computed(() => getCompanyWebsitePublicProductPath(props.locale, props.categorySlug, props.productSlug));
+const categoryPath = computed(() => getCompanyWebsitePublicProductPath(props.locale, props.categorySlug));
+const alternateLanguagePath = computed(() => getCompanyWebsitePublicProductPath(
+  isEnglish.value ? 'zh-CN' : 'en', props.categorySlug, props.productSlug,
+));
 
 const { data: product } = await useAsyncData(
   `company-product-detail-${props.locale}-${props.categorySlug}-${props.productSlug}`,
@@ -32,7 +35,29 @@ if (!product.value) {
 
 const pageTitle = computed(() => product.value?.metaTitle || product.value?.name || 'Fengzhanhong product');
 const pageDescription = computed(() => product.value?.metaDescription || product.value?.summary || '');
-const contactPath = computed(() => isEnglish.value ? '/en/#contact' : '/#contact');
+const contactPath = computed(() => getCompanyWebsitePublicPagePath(props.locale, 'contact'));
+const selectedImageIndex = ref(0);
+const activeGalleryImage = computed(() => {
+  const images = product.value?.images || [];
+  const chosen = images[selectedImageIndex.value];
+  if (chosen) {
+    return {
+      url: chosen.url,
+      alt: (isEnglish.value ? chosen.altEn : chosen.altZh) || product.value?.primaryImageAlt || '',
+    };
+  }
+  return {
+    url: product.value?.primaryImage || '',
+    alt: product.value?.primaryImageAlt || '',
+  };
+});
+
+watch(
+  () => [props.categorySlug, props.productSlug],
+  () => {
+    selectedImageIndex.value = 0;
+  },
+);
 
 useSeoMeta({
   title: () => `${pageTitle.value} | ${isEnglish.value ? 'Fengzhanhong Composites' : '风展红复材'}`,
@@ -47,9 +72,9 @@ useHead(() => ({
   htmlAttrs: { lang: isEnglish.value ? 'en' : 'zh-CN' },
   link: [
     { rel: 'canonical', href: getCompanyWebsiteAbsoluteUrl(productDetailPath.value) },
-    { rel: 'alternate', hreflang: 'zh-CN', href: getCompanyWebsiteAbsoluteUrl('/products/' + props.categorySlug + '/' + props.productSlug + '/') },
-    { rel: 'alternate', hreflang: 'en', href: getCompanyWebsiteAbsoluteUrl('/en/products/' + props.categorySlug + '/' + props.productSlug + '/') },
-    { rel: 'alternate', hreflang: 'x-default', href: getCompanyWebsiteAbsoluteUrl('/products/' + props.categorySlug + '/' + props.productSlug + '/') },
+    { rel: 'alternate', hreflang: 'zh-CN', href: getCompanyWebsiteAbsoluteUrl(getCompanyWebsitePublicProductPath('zh-CN', props.categorySlug, props.productSlug)) },
+    { rel: 'alternate', hreflang: 'en', href: getCompanyWebsiteAbsoluteUrl(getCompanyWebsitePublicProductPath('en', props.categorySlug, props.productSlug)) },
+    { rel: 'alternate', hreflang: 'x-default', href: getCompanyWebsiteAbsoluteUrl(getCompanyWebsitePublicProductPath('zh-CN', props.categorySlug, props.productSlug)) },
   ],
   script: product.value ? [{
     type: 'application/ld+json',
@@ -68,10 +93,10 @@ useHead(() => ({
 
 <template>
   <div v-if="product" class="company-website product-detail-page" :lang="isEnglish ? 'en' : 'zh-CN'">
-    <CompanyWebsiteSubpageHeader
+    <CompanyWebsitePublicHeader
       :locale="locale"
-      current-page="product-detail"
-      :product-index-path="productDetailPath"
+      current-page="products"
+      :alternate-language-path="alternateLanguagePath"
     />
 
     <main>
@@ -84,24 +109,33 @@ useHead(() => ({
 
           <div class="product-detail-layout">
             <figure class="product-detail-gallery">
-              <img
-                class="product-detail-gallery__main"
-                :src="product.primaryImage"
-                :alt="product.primaryImageAlt"
-                width="1200"
-                height="1000"
-                fetchpriority="high"
-              >
-              <figcaption v-if="product.images.length > 1" class="product-detail-gallery__thumbs">
+              <div class="product-detail-gallery__stage">
                 <img
-                  v-for="image in product.images.slice(1)"
-                  :key="image.url"
-                  :src="image.url"
-                  :alt="isEnglish ? image.altEn : image.altZh"
-                  width="160"
-                  height="140"
-                  loading="lazy"
+                  class="product-detail-gallery__main"
+                  :src="activeGalleryImage.url"
+                  :alt="activeGalleryImage.alt"
+                  width="1200"
+                  height="1000"
+                  fetchpriority="high"
                 >
+              </div>
+              <figcaption v-if="product.images.length > 1" class="product-detail-gallery__thumbs">
+                <button
+                  v-for="(image, index) in product.images"
+                  :key="image.url"
+                  type="button"
+                  :class="['product-detail-gallery__thumb', { 'is-active': index === selectedImageIndex }]"
+                  :aria-label="(isEnglish ? image.altEn : image.altZh) || `${product.name} ${index + 1}`"
+                  @click="selectedImageIndex = index"
+                >
+                  <img
+                    :src="image.url"
+                    :alt="(isEnglish ? image.altEn : image.altZh) || product.name"
+                    width="160"
+                    height="140"
+                    loading="lazy"
+                  >
+                </button>
               </figcaption>
             </figure>
 
@@ -169,14 +203,6 @@ useHead(() => ({
       </section>
     </main>
 
-    <footer class="site-footer">
-      <div class="content-width site-footer__inner">
-        <div>
-          <p class="site-footer__brand">{{ isEnglish ? 'Fujian Fengzhanhong Composite Materials Technology Co., Ltd.' : '福建风展红复材科技有限公司' }}</p>
-          <p>{{ isEnglish ? 'Carbon fiber bicycle rims and pickleball paddle manufacturing' : '碳纤维自行车轮圈与匹克球拍研发制造' }}</p>
-        </div>
-        <NuxtLink class="product-detail-footer-link" :to="categoryPath">{{ product.categoryName }}</NuxtLink>
-      </div>
-    </footer>
+    <CompanyWebsitePublicFooter :locale="locale" />
   </div>
 </template>

@@ -1,5 +1,17 @@
 <script setup lang="ts">
-import { ArrowUpRight, ExternalLink, LogOut } from '@lucide/vue';
+import {
+  ArrowUpRight,
+  ExternalLink,
+  Eye,
+  EyeOff,
+  FolderTree,
+  LayoutDashboard,
+  LogOut,
+  Package,
+  ShieldCheck,
+} from '@lucide/vue';
+import { companyWebsiteAdminNavigationGroups, companyWebsiteAdminPages } from '~/data/company-website-admin-navigation';
+import { getCompanyWebsitePublicPagePath } from '#shared/company-website-public-route-paths';
 
 const route = useRoute();
 const {
@@ -11,31 +23,22 @@ const {
 } = useCompanyWebsiteAdminSessionState();
 
 const password = ref('');
+const showPassword = ref(false);
 const saving = ref(false);
 const checkingSession = ref(true);
 const errorMessage = ref('');
-const currentAdminRoutePath = computed(() => route.path.replace(/\/+$/, ''));
+const currentPage = computed(() => Object.values(companyWebsiteAdminPages)
+  .find((page) => page.name === route.name) ?? companyWebsiteAdminPages.home);
 
-const currentPage = computed(() => {
-  if (currentAdminRoutePath.value === '/admin/accounts') {
-    return {
-      title: '账号与权限',
-      description: '维护当前账号安全，并按角色管理后台访问权限。',
-    };
-  }
-  if (currentAdminRoutePath.value === '/admin/products/categories') {
-    return {
-      title: '产品分类',
-      description: '维护产品目录的分类名称、中英文介绍和展示顺序。',
-    };
-  }
-  return {
-    title: '产品资料',
-    description: '管理官网展示的产品内容、型号规格和图片。',
-  };
-});
+const adminNavIcons = {
+  [companyWebsiteAdminPages.home.name]: LayoutDashboard,
+  [companyWebsiteAdminPages.products.name]: Package,
+  [companyWebsiteAdminPages.categories.name]: FolderTree,
+  [companyWebsiteAdminPages.accounts.name]: ShieldCheck,
+} as const;
 
-const isProductManagementPage = computed(() => currentAdminRoutePath.value.startsWith('/admin/products'));
+useSeoMeta({ title: () => `${currentPage.value.title} | 风展红复材`, robots: 'noindex, nofollow' });
+useHead({ htmlAttrs: { lang: 'zh-CN' } });
 
 function getAdminErrorMessage(error: unknown): string {
   if (error && typeof error === 'object' && 'data' in error) {
@@ -82,6 +85,7 @@ async function loginToCompanyWebsiteAdmin(): Promise<void> {
       body: { username: loginUsername.value, password: password.value },
     });
     password.value = '';
+    showPassword.value = false;
     currentAdminAccount.value = session;
     authenticated.value = true;
   } catch (error) {
@@ -111,65 +115,101 @@ onMounted(checkCompanyWebsiteAdminSession);
     </section>
 
     <section v-else-if="!authenticated" class="product-admin-login-shell">
-      <div class="product-admin-login-brand">
-        <img src="/images/fujian-fengzhanhong-company-wordmark.webp" alt="风展红复材" width="720" height="159">
-        <p>官网管理后台</p>
-      </div>
-      <form class="product-admin-login-card" @submit.prevent="loginToCompanyWebsiteAdmin">
-        <span class="product-admin-kicker">FENGZHANHONG / WEBSITE ADMIN</span>
-        <h1>登录后台</h1>
-        <p class="product-admin-muted">登录后管理官网内容和后台账号。</p>
-        <div v-if="!adminConfigured" class="product-admin-warning">
-          后台尚未配置管理员账号。请在部署环境设置 NUXT_ADMIN_USERNAME、NUXT_ADMIN_PASSWORD 和 NUXT_ADMIN_SESSION_SECRET。
+      <div class="product-admin-login-layout">
+        <div class="product-admin-login-showcase">
+          <div>
+            <div class="product-admin-login-brand">
+              <img src="/images/fujian-fengzhanhong-company-wordmark.webp" alt="风展红复材" width="720" height="159">
+            </div>
+            <div class="product-admin-login-showcase__copy">
+              <span>COMPOSITE MATERIALS ADMIN</span>
+              <h2>官网内容与产品目录<br>统一管理工作台</h2>
+              <p>集中维护碳纤维自行车轮组与匹克球拍中英文资料、技术参数、产品画册及管理员安全权限。</p>
+            </div>
+          </div>
+          <p class="product-admin-login-showcase__meta">FUJIAN FENGZHANHONG · WEBSITE CONSOLE</p>
         </div>
-        <label class="product-admin-field">
-          <span>管理员账号</span>
-          <input v-model="loginUsername" autocomplete="username" required>
-        </label>
-        <label class="product-admin-field">
-          <span>密码</span>
-          <input v-model="password" type="password" autocomplete="current-password" required>
-        </label>
-        <p v-if="errorMessage" class="product-admin-error">{{ errorMessage }}</p>
-        <p v-else-if="loginStatusMessage" class="product-admin-success">{{ loginStatusMessage }}</p>
-        <button class="product-admin-primary-button" type="submit" :disabled="saving || !adminConfigured">
-          {{ saving ? '正在登录…' : '登录管理后台' }}
-        </button>
-        <NuxtLink class="product-admin-back-link" to="/">
-          <ArrowUpRight :size="15" aria-hidden="true" /> 返回官网
-        </NuxtLink>
-      </form>
+
+        <form class="product-admin-login-card" @submit.prevent="loginToCompanyWebsiteAdmin">
+          <span class="product-admin-kicker">FENGZHANHONG / SIGN IN</span>
+          <h1>登录管理后台</h1>
+          <p class="product-admin-muted">请输入管理员账号与密码，验证通过后进入后台。</p>
+          <div v-if="!adminConfigured" class="product-admin-warning">
+            后台尚未配置管理员账号。请在部署环境设置 NUXT_ADMIN_USERNAME、NUXT_ADMIN_PASSWORD 和 NUXT_ADMIN_SESSION_SECRET。
+          </div>
+          <label class="product-admin-field">
+            <span>管理员账号</span>
+            <input v-model="loginUsername" autocomplete="username" placeholder="请输入账号" required>
+          </label>
+          <label class="product-admin-field">
+            <span>登录密码</span>
+            <div class="product-admin-password-wrap">
+              <input
+                v-model="password"
+                :type="showPassword ? 'text' : 'password'"
+                autocomplete="current-password"
+                placeholder="请输入密码"
+                required
+              >
+              <button
+                class="product-admin-password-toggle"
+                type="button"
+                :aria-label="showPassword ? '隐藏密码' : '显示密码'"
+                @click="showPassword = !showPassword"
+              >
+                <EyeOff v-if="showPassword" :size="16" aria-hidden="true" />
+                <Eye v-else :size="16" aria-hidden="true" />
+              </button>
+            </div>
+          </label>
+          <p v-if="errorMessage" class="product-admin-error">{{ errorMessage }}</p>
+          <p v-else-if="loginStatusMessage" class="product-admin-success">{{ loginStatusMessage }}</p>
+          <button class="product-admin-primary-button" type="submit" :disabled="saving || !adminConfigured">
+            {{ saving ? '正在验证并登录…' : '登录管理后台' }}
+          </button>
+          <NuxtLink class="product-admin-back-link" to="/">
+            <ArrowUpRight :size="15" aria-hidden="true" /> 返回官网首页
+          </NuxtLink>
+        </form>
+      </div>
     </section>
 
     <section v-else class="product-admin-dashboard">
       <header class="product-admin-header">
         <div class="product-admin-header__brand">
-          <img src="/images/fujian-fengzhanhong-company-wordmark.webp" alt="风展红复材" width="720" height="159">
-          <div><strong>官网管理</strong><span>{{ currentAdminAccount?.username }}</span></div>
+          <NuxtLink class="product-admin-header__brand-link" :to="{ name: companyWebsiteAdminPages.home.name }">
+            <img src="/images/fujian-fengzhanhong-company-wordmark.webp" alt="风展红复材" width="720" height="159">
+          </NuxtLink>
+          <div>
+            <strong>官网工作台</strong>
+            <span class="product-admin-header__role-pill">
+              {{ currentAdminAccount?.username }} · {{ currentAdminAccount?.role === 'owner' ? '系统负责人' : '内容管理员' }}
+            </span>
+          </div>
         </div>
         <div class="product-admin-header__actions">
-          <NuxtLink v-if="isProductManagementPage" to="/products/" target="_blank">
-            预览官网产品 <ExternalLink :size="14" aria-hidden="true" />
+          <NuxtLink :to="getCompanyWebsitePublicPagePath('zh-CN', 'home')" target="_blank">
+            预览官网 <ExternalLink :size="14" aria-hidden="true" />
           </NuxtLink>
           <button type="button" @click="logoutOfCompanyWebsiteAdmin">
-            <LogOut :size="15" aria-hidden="true" /> 退出登录
+            <LogOut :size="14" aria-hidden="true" /> 退出登录
           </button>
         </div>
       </header>
 
       <div class="product-admin-content">
         <aside class="product-admin-sidebar" aria-label="后台管理导航">
-          <p>内容管理</p>
-          <NuxtLink to="/admin/products" :class="{ 'is-active': currentAdminRoutePath === '/admin/products' }">
-            产品资料
+          <NuxtLink :to="{ name: companyWebsiteAdminPages.home.name }" exact-active-class="is-active">
+            <component :is="adminNavIcons[companyWebsiteAdminPages.home.name]" :size="16" aria-hidden="true" />
+            <span>{{ companyWebsiteAdminPages.home.title }}</span>
           </NuxtLink>
-          <NuxtLink to="/admin/products/categories" :class="{ 'is-active': currentAdminRoutePath === '/admin/products/categories' }">
-            产品分类
-          </NuxtLink>
-          <p>系统管理</p>
-          <NuxtLink to="/admin/accounts" :class="{ 'is-active': currentAdminRoutePath === '/admin/accounts' }">
-            账号与权限
-          </NuxtLink>
+          <template v-for="group in companyWebsiteAdminNavigationGroups" :key="group.title">
+            <p>{{ group.title }}</p>
+            <NuxtLink v-for="page in group.pages" :key="page.name" :to="{ name: page.name }" exact-active-class="is-active">
+              <component :is="adminNavIcons[page.name] || LayoutDashboard" :size="16" aria-hidden="true" />
+              <span>{{ page.title }}</span>
+            </NuxtLink>
+          </template>
         </aside>
 
         <div class="product-admin-main">

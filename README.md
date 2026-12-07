@@ -104,14 +104,24 @@ Compose 会运行独立的备份容器：启动后创建快照，之后每 24 �
 ## 网站内容
 
 - 中文首页：/
-- 英文首页：/en
+- 英文首页：/en/
+- 公司介绍：/company/、/en/company/
 - 产品目录：/products/
+- 制造能力：/manufacturing/、/en/manufacturing/
+- 定制服务：/customization/、/en/customization/
+- 联系工厂：/contact/、/en/contact/
+- 后台首页：/admin/
+- 产品资料：/admin/products/
+- 产品分类：/admin/products/categories/
+- 账号与权限：/admin/accounts/
+- 前台路径定义：shared/company-website-public-route-paths.ts
+- 站点地图：/sitemap.xml
 - 完整产品资料：server/data/company-website-initial-product-catalog.ts
-- 产品管理：/admin
+- 产品管理：/admin/products/
 - 官网图片：public/images
 - 站点文案：app/data/company-showcase-copy.ts
-- 产品目录：app/pages/products
-- 产品后台：app/pages/admin.vue
+- 页面路由：app/pages
+- 后台导航定义：app/data/company-website-admin-navigation.ts
 - 产品数据库：SQLite，存储于 Docker 持久化数据卷
 - 上传图片：存储于 Docker 持久化数据卷
 - 后台默认本地账号：admin / change-this-local-admin-password

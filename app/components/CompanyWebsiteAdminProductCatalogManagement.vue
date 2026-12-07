@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { ImagePlus, Plus, Save, Trash2, UploadCloud } from '@lucide/vue';
+import { ImagePlus, Plus, Save, Search, Trash2, UploadCloud } from '@lucide/vue';
+import { companyWebsiteAdminPages } from '~/data/company-website-admin-navigation';
 import type {
   CompanyProductAdminCatalogPayload,
   CompanyProductAdminCategory,
@@ -69,6 +70,31 @@ const productForm = reactive({
 
 const selectedCategory = computed(() => categories.value.find((category) => category.id === selectedCategoryId.value));
 const selectedProduct = computed(() => products.value.find((product) => product.id === selectedProductId.value));
+const productSearchQuery = ref('');
+const productStatusFilter = ref<'all' | 'published' | 'draft'>('all');
+const filteredProducts = computed(() => {
+  const keyword = productSearchQuery.value.trim().toLowerCase();
+  return products.value.filter((product) => {
+    if (productStatusFilter.value !== 'all' && product.status !== productStatusFilter.value) {
+      return false;
+    }
+    if (!keyword) return true;
+    return [product.nameZh, product.nameEn, product.modelNumber, product.slug]
+      .some((field) => field.toLowerCase().includes(keyword));
+  });
+});
+
+function getStatusBadgeClass(status: 'draft' | 'published' | 'archived'): string {
+  if (status === 'published') return 'product-admin-status-badge product-admin-status-badge--published';
+  if (status === 'draft') return 'product-admin-status-badge product-admin-status-badge--draft';
+  return 'product-admin-status-badge product-admin-status-badge--archived';
+}
+
+function getStatusLabel(status: 'draft' | 'published' | 'archived'): string {
+  if (status === 'published') return '已发布';
+  if (status === 'draft') return '草稿';
+  return '已归档';
+}
 
 function clearMessages(): void {
   statusMessage.value = '';
@@ -279,10 +305,10 @@ onMounted(refreshCompanyProductAdminCatalog);
     <p v-if="loading" class="product-admin-loading">正在读取产品资料…</p>
 
     <nav class="product-admin-tabs" aria-label="产品内容导航">
-      <NuxtLink to="/admin/products" :class="{ 'is-active': activeCatalogSection === 'products' }">
+      <NuxtLink :to="{ name: companyWebsiteAdminPages.products.name }" exact-active-class="is-active">
         产品资料 <span>{{ products.length }}</span>
       </NuxtLink>
-      <NuxtLink to="/admin/products/categories" :class="{ 'is-active': activeCatalogSection === 'categories' }">
+      <NuxtLink :to="{ name: companyWebsiteAdminPages.categories.name }" exact-active-class="is-active">
         产品分类 <span>{{ categories.length }}</span>
       </NuxtLink>
     </nav>
@@ -290,11 +316,19 @@ onMounted(refreshCompanyProductAdminCatalog);
     <div v-if="activeCatalogSection === 'categories'" class="product-admin-workspace">
           <aside class="product-admin-list-panel">
             <div class="product-admin-list-panel__heading"><strong>产品分类</strong><button type="button" @click="startNewCompanyProductCategory"><Plus :size="15" /> 新增分类</button></div>
-            <button v-for="category in categories" :key="category.id" :class="['product-admin-list-item', { 'is-selected': selectedCategoryId === category.id && !isCreatingCategory }]" type="button" @click="editCompanyProductCategory(category)">
-              <span><strong>{{ category.nameZh }}</strong><small>{{ category.nameEn || category.slug }}</small></span>
-              <em>{{ category.productCount }}</em>
-            </button>
-            <p v-if="!categories.length" class="product-admin-list-empty">还没有分类，新增一个产品分类开始维护产品。</p>
+            <div class="product-admin-list-scroll">
+              <button v-for="category in categories" :key="category.id" :class="['product-admin-list-item', { 'is-selected': selectedCategoryId === category.id && !isCreatingCategory }]" type="button" @click="editCompanyProductCategory(category)">
+                <span>
+                  <strong>{{ category.nameZh }}</strong>
+                  <span class="product-admin-list-item__meta">
+                    <small>{{ category.nameEn || category.slug }}</small>
+                    <span :class="getStatusBadgeClass(category.status)">{{ getStatusLabel(category.status) }}</span>
+                  </span>
+                </span>
+                <em>{{ category.productCount }}</em>
+              </button>
+              <p v-if="!categories.length" class="product-admin-list-empty">还没有分类，新增一个产品分类开始维护产品。</p>
+            </div>
           </aside>
 
           <form v-if="selectedCategory || isCreatingCategory" class="product-admin-editor" @submit.prevent="saveCompanyProductCategory">
@@ -318,12 +352,32 @@ onMounted(refreshCompanyProductAdminCatalog);
     <div v-else class="product-admin-workspace">
           <aside class="product-admin-list-panel">
             <div class="product-admin-list-panel__heading"><strong>产品资料</strong><button type="button" @click="startNewCompanyWebsiteProduct"><Plus :size="15" /> 新增产品</button></div>
-            <button v-for="product in products" :key="product.id" :class="['product-admin-list-item', { 'is-selected': selectedProductId === product.id && !isCreatingProduct }]" type="button" @click="editCompanyWebsiteProduct(product)">
-              <img v-if="product.images[0]?.url" :src="product.images[0].url" :alt="product.images[0].altZh" width="52" height="52">
-              <span v-else class="product-admin-list-item__placeholder"><ImagePlus :size="16" /></span>
-              <span class="product-admin-list-item__text"><strong>{{ product.nameZh }}</strong><small>{{ product.modelNumber || product.slug }} · {{ product.status === 'published' ? '已发布' : product.status === 'draft' ? '草稿' : '已归档' }}</small></span>
-            </button>
-            <p v-if="!products.length" class="product-admin-list-empty">还没有产品资料，新增产品并上传图片。</p>
+            <div class="product-admin-list-toolbar">
+              <div class="product-admin-search-box">
+                <Search :size="14" aria-hidden="true" />
+                <input v-model="productSearchQuery" type="search" aria-label="筛选产品" placeholder="搜索产品名称或型号…">
+              </div>
+              <div class="product-admin-status-filter" role="group" aria-label="按发布状态筛选">
+                <button type="button" :class="{ 'is-active': productStatusFilter === 'all' }" @click="productStatusFilter = 'all'">全部 {{ products.length }}</button>
+                <button type="button" :class="{ 'is-active': productStatusFilter === 'published' }" @click="productStatusFilter = 'published'">已发布</button>
+                <button type="button" :class="{ 'is-active': productStatusFilter === 'draft' }" @click="productStatusFilter = 'draft'">草稿</button>
+              </div>
+            </div>
+            <div class="product-admin-list-scroll">
+              <button v-for="product in filteredProducts" :key="product.id" :class="['product-admin-list-item', { 'is-selected': selectedProductId === product.id && !isCreatingProduct }]" type="button" @click="editCompanyWebsiteProduct(product)">
+                <img v-if="product.images[0]?.url" :src="product.images[0].url" :alt="product.images[0].altZh" width="52" height="52">
+                <span v-else class="product-admin-list-item__placeholder"><ImagePlus :size="16" /></span>
+                <span class="product-admin-list-item__text">
+                  <strong>{{ product.nameZh }}</strong>
+                  <span class="product-admin-list-item__meta">
+                    <small>{{ product.modelNumber || product.slug }}</small>
+                    <span :class="getStatusBadgeClass(product.status)">{{ getStatusLabel(product.status) }}</span>
+                  </span>
+                </span>
+              </button>
+              <p v-if="!products.length" class="product-admin-list-empty">还没有产品资料，新增产品并上传图片。</p>
+              <p v-else-if="!filteredProducts.length" class="product-admin-list-empty">没有匹配当前筛选条件的产品。</p>
+            </div>
           </aside>
 
           <form v-if="selectedProduct || isCreatingProduct" class="product-admin-editor" @submit.prevent="saveCompanyWebsiteProduct">

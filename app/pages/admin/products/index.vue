@@ -1,5 +1,5 @@
 <script setup lang="ts">
-definePageMeta({ layout: 'company-website-admin', path: '/admin/products' });
+definePageMeta({ layout: 'company-website-admin' });
 </script>
 
 <template>

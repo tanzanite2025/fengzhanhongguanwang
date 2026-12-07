@@ -1,3 +1,4 @@
+import { companyWebsitePublicMainPages, getCompanyWebsitePublicPagePath, getCompanyWebsitePublicProductPath } from '#shared/company-website-public-route-paths';
 import {
   getCompanyProductDatabase,
   listPublishedCompanyProductCategories,
@@ -47,17 +48,26 @@ export default defineEventHandler((event) => {
   </url>`);
   };
 
-  addLocalizedUrl('/', '/en/', '1.0');
-  addLocalizedUrl('/products/', '/en/products/', '0.8');
+  for (const page of companyWebsitePublicMainPages) {
+    addLocalizedUrl(
+      getCompanyWebsitePublicPagePath('zh-CN', page),
+      getCompanyWebsitePublicPagePath('en', page),
+      page === 'home' ? '1.0' : page === 'products' ? '0.8' : '0.7',
+    );
+  }
 
   for (const category of categories) {
-    addLocalizedUrl(`/products/${category.slug}/`, `/en/products/${category.slug}/`, '0.7');
+    addLocalizedUrl(
+      getCompanyWebsitePublicProductPath('zh-CN', category.slug),
+      getCompanyWebsitePublicProductPath('en', category.slug),
+      '0.7',
+    );
   }
 
   for (const product of products) {
     addLocalizedUrl(
-      `/products/${product.categorySlug}/${product.slug}/`,
-      `/en/products/${product.categorySlug}/${product.slug}/`,
+      getCompanyWebsitePublicProductPath('zh-CN', product.categorySlug, product.slug),
+      getCompanyWebsitePublicProductPath('en', product.categorySlug, product.slug),
       product.featured ? '0.8' : '0.6',
     );
   }

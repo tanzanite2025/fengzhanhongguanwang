@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ArrowRight, ArrowUpRight, PackageOpen } from '@lucide/vue';
+import { getCompanyWebsitePublicPagePath, getCompanyWebsitePublicProductPath } from '#shared/company-website-public-route-paths';
 import type {
   CompanyProductCategory,
   CompanyProductLocale,
@@ -13,7 +14,6 @@ const props = defineProps<{
 
 const locale = computed(() => props.locale);
 const isEnglish = computed(() => locale.value === 'en');
-const websitePathPrefix = computed(() => isEnglish.value ? '/en' : '');
 const getCompanyWebsiteAbsoluteUrl = useCompanyWebsiteAbsoluteUrl();
 
 const { data, error } = await useAsyncData(
@@ -51,9 +51,11 @@ const pageDescription = computed(() => selectedCategory.value?.description
     ? 'Browse carbon fiber bicycle wheelsets and pickleball products manufactured for brand partners.'
     : '浏览为品牌客户开发制造的碳纤维自行车轮组和匹克球产品。'));
 
-const productIndexPath = computed(() => props.categorySlug
-  ? `${websitePathPrefix.value}/products/${props.categorySlug}/`
-  : `${websitePathPrefix.value}/products/`);
+const productIndexPath = computed(() => getCompanyWebsitePublicProductPath(props.locale, props.categorySlug));
+const alternateLanguagePath = computed(() => props.categorySlug
+  ? getCompanyWebsitePublicProductPath(isEnglish.value ? 'zh-CN' : 'en', props.categorySlug)
+  : undefined);
+const contactPath = computed(() => getCompanyWebsitePublicPagePath(props.locale, 'contact'));
 
 useSeoMeta({
   title: () => `${pageTitle.value} | ${isEnglish.value ? 'Fengzhanhong Composites' : '风展红复材'}`,
@@ -67,23 +69,20 @@ useHead(() => ({
   htmlAttrs: { lang: isEnglish.value ? 'en' : 'zh-CN' },
   link: [
     { rel: 'canonical', href: getCompanyWebsiteAbsoluteUrl(productIndexPath.value) },
-    { rel: 'alternate', hreflang: 'zh-CN', href: getCompanyWebsiteAbsoluteUrl(props.categorySlug ? '/products/' + props.categorySlug + '/' : '/products/') },
-    { rel: 'alternate', hreflang: 'en', href: getCompanyWebsiteAbsoluteUrl(props.categorySlug ? '/en/products/' + props.categorySlug + '/' : '/en/products/') },
-    { rel: 'alternate', hreflang: 'x-default', href: getCompanyWebsiteAbsoluteUrl(props.categorySlug ? '/products/' + props.categorySlug + '/' : '/products/') },
+    { rel: 'alternate', hreflang: 'zh-CN', href: getCompanyWebsiteAbsoluteUrl(getCompanyWebsitePublicProductPath('zh-CN', props.categorySlug)) },
+    { rel: 'alternate', hreflang: 'en', href: getCompanyWebsiteAbsoluteUrl(getCompanyWebsitePublicProductPath('en', props.categorySlug)) },
+    { rel: 'alternate', hreflang: 'x-default', href: getCompanyWebsiteAbsoluteUrl(getCompanyWebsitePublicProductPath('zh-CN', props.categorySlug)) },
   ],
 }));
 
-function productDetailPath(product: CompanyProductSummary): string {
-  return `${websitePathPrefix.value}/products/${product.categorySlug}/${product.slug}/`;
-}
 </script>
 
 <template>
   <div class="company-website product-catalog-page" :lang="isEnglish ? 'en' : 'zh-CN'">
-    <CompanyWebsiteSubpageHeader
+    <CompanyWebsitePublicHeader
       :locale="locale"
       current-page="products"
-      :product-index-path="productIndexPath"
+      :alternate-language-path="alternateLanguagePath"
     />
 
     <main>
@@ -97,7 +96,7 @@ function productDetailPath(product: CompanyProductSummary): string {
 
           <nav class="product-category-filter" :aria-label="isEnglish ? 'Product categories' : '产品分类'">
             <NuxtLink
-              :to="`${websitePathPrefix}/products/`"
+              :to="getCompanyWebsitePublicProductPath(locale)"
               :class="['product-category-filter__link', { 'is-current': !selectedCategory }]"
             >
               {{ isEnglish ? 'All products' : '全部产品' }}
@@ -106,7 +105,7 @@ function productDetailPath(product: CompanyProductSummary): string {
             <NuxtLink
               v-for="category in productCategories"
               :key="category.id"
-              :to="`${websitePathPrefix}/products/${category.slug}/`"
+              :to="getCompanyWebsitePublicProductPath(locale, category.slug)"
               :class="['product-category-filter__link', { 'is-current': category.slug === selectedCategory?.slug }]"
             >
               {{ category.name }}
@@ -120,7 +119,7 @@ function productDetailPath(product: CompanyProductSummary): string {
         <div class="content-width">
           <div v-if="listedProducts.length" class="product-grid">
             <article v-for="product in listedProducts" :key="product.id" class="product-item">
-              <NuxtLink class="product-item__link" :to="productDetailPath(product)">
+              <NuxtLink class="product-item__link" :to="getCompanyWebsitePublicProductPath(locale, product.categorySlug, product.slug)">
                 <div :class="['product-item__visual', { 'product-item__visual--manufacturing': product.categorySlug === 'pickleball' }]">
                   <img
                     :src="product.primaryImage"
@@ -151,10 +150,10 @@ function productDetailPath(product: CompanyProductSummary): string {
             <PackageOpen :size="36" :stroke-width="1.4" aria-hidden="true" />
             <h2>{{ isEnglish ? 'Product information is being prepared' : '产品资料正在整理' }}</h2>
             <p>{{ isEnglish ? 'Contact our team to discuss product development and custom programs.' : '欢迎联系风展红团队，沟通产品开发与定制合作。' }}</p>
-            <a class="button button--accent" :href="isEnglish ? '/en/#contact' : '/#contact'">
+            <NuxtLink class="button button--accent" :to="contactPath">
               {{ isEnglish ? 'Contact the factory' : '联系工厂' }}
               <ArrowRight :size="16" aria-hidden="true" />
-            </a>
+            </NuxtLink>
           </div>
         </div>
       </section>
@@ -165,22 +164,14 @@ function productDetailPath(product: CompanyProductSummary): string {
             <p class="section-eyebrow section-eyebrow--light">{{ isEnglish ? 'OEM / ODM' : 'OEM / ODM 定制合作' }}</p>
             <h2>{{ isEnglish ? 'Build your next carbon product program' : '为您的品牌开发下一款碳纤维产品' }}</h2>
           </div>
-          <a class="button button--accent" :href="isEnglish ? '/en/#contact' : '/#contact'">
+          <NuxtLink class="button button--accent" :to="contactPath">
             {{ isEnglish ? 'Discuss a project' : '沟通合作项目' }}
             <ArrowRight :size="16" aria-hidden="true" />
-          </a>
+          </NuxtLink>
         </div>
       </section>
     </main>
 
-    <footer class="site-footer">
-      <div class="content-width site-footer__inner">
-        <div>
-          <p class="site-footer__brand">{{ isEnglish ? 'Fujian Fengzhanhong Composite Materials Technology Co., Ltd.' : '福建风展红复材科技有限公司' }}</p>
-          <p>{{ isEnglish ? 'Carbon fiber bicycle rims and pickleball paddle manufacturing' : '碳纤维自行车轮圈与匹克球拍研发制造' }}</p>
-        </div>
-        <p class="site-footer__copyright">© {{ new Date().getFullYear() }} {{ isEnglish ? 'All rights reserved' : '保留所有权利' }}</p>
-      </div>
-    </footer>
+    <CompanyWebsitePublicFooter :locale="locale" />
   </div>
 </template>

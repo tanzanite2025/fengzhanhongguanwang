@@ -1,27 +1,32 @@
 <script setup lang="ts">
 import { ArrowLeft, ArrowUpRight, Globe2, Menu, X } from '@lucide/vue';
 import { getCompanyWebsiteCopy } from '~/data/company-showcase-copy';
+import {
+  getCompanyWebsitePublicPagePath,
+  type CompanyWebsitePublicLocale,
+  type CompanyWebsitePublicMainPage,
+} from '#shared/company-website-public-route-paths';
 
-const props = withDefaults(defineProps<{
-  locale: 'zh-CN' | 'en';
-  currentPage: 'products' | 'product-detail';
-  productIndexPath?: string;
-}>(), {
-  productIndexPath: undefined,
-});
+const props = defineProps<{
+  locale: CompanyWebsitePublicLocale;
+  currentPage: CompanyWebsitePublicMainPage;
+  alternateLanguagePath?: string;
+}>();
 
 const content = computed(() => getCompanyWebsiteCopy(props.locale));
 const mobileNavigationOpen = ref(false);
+const homePath = computed(() => getCompanyWebsitePublicPagePath(props.locale, 'home'));
+const catalogPath = computed(() => getCompanyWebsitePublicPagePath(props.locale, 'products'));
+const languagePath = computed(() => props.alternateLanguagePath || getCompanyWebsitePublicPagePath(
+  props.locale === 'en' ? 'zh-CN' : 'en',
+  props.currentPage,
+));
+const navigationLinks = computed(() => content.value.navigation.map((item) => ({
+  ...item,
+  path: getCompanyWebsitePublicPagePath(props.locale, item.id),
+})));
 
-function navigationItemPath(itemId: string): string {
-  if (itemId === 'products') {
-    return props.productIndexPath || (props.locale === 'en' ? '/en/products/' : '/products/');
-  }
-
-  return `${props.locale === 'en' ? '/en/' : '/'}#${itemId}`;
-}
-
-function closeMobileNavigation(): void {
+function closeCompanyWebsiteMobileNavigation(): void {
   mobileNavigationOpen.value = false;
 }
 </script>
@@ -29,11 +34,7 @@ function closeMobileNavigation(): void {
 <template>
   <header class="site-header">
     <div class="site-header__inner content-width">
-      <a
-        class="brand-lockup"
-        :href="locale === 'en' ? '/en/' : '/'"
-        :aria-label="locale === 'en' ? 'Fujian Fengzhanhong Composites homepage' : '福建风展红复材科技有限公司首页'"
-      >
+      <NuxtLink class="brand-lockup" :to="homePath" :aria-label="content.documentTitle">
         <img
           class="brand-lockup__mark"
           src="/images/fujian-fengzhanhong-company-wordmark.webp"
@@ -42,36 +43,30 @@ function closeMobileNavigation(): void {
           height="159"
         >
         <span class="brand-lockup__caption">COMPOSITE MATERIALS</span>
-      </a>
+      </NuxtLink>
 
       <nav class="desktop-navigation" :aria-label="content.navigationLabel">
-        <a
-          v-for="item in content.navigation"
+        <NuxtLink
+          v-for="item in navigationLinks"
           :key="item.id"
           class="navigation-link"
-          :href="navigationItemPath(item.id)"
+          :to="item.path"
+          :aria-current="item.id === currentPage ? (alternateLanguagePath && item.id === 'products' ? 'true' : 'page') : undefined"
         >
           {{ item.label }}
-        </a>
+        </NuxtLink>
       </nav>
 
       <div class="header-actions">
-        <NuxtLink
-          class="language-switch"
-          :to="locale === 'en'
-            ? (productIndexPath?.replace(/^\/en/, '') || '/products/')
-            : (productIndexPath ? '/en' + productIndexPath : '/en/products/')"
-          :lang="locale === 'en' ? 'zh-CN' : 'en'"
-        >
+        <NuxtLink class="language-switch" :to="languagePath" :lang="locale === 'en' ? 'zh-CN' : 'en'">
           <Globe2 :size="16" :stroke-width="1.7" aria-hidden="true" />
-          <span>{{ locale === 'en' ? '中文' : 'English' }}</span>
+          <span>{{ content.languageSwitchLabel }}</span>
         </NuxtLink>
         <button
           class="mobile-menu-toggle"
           type="button"
           :aria-label="mobileNavigationOpen ? content.closeNavigationLabel : content.openNavigationLabel"
           :aria-expanded="mobileNavigationOpen"
-          :title="mobileNavigationOpen ? content.closeNavigationLabel : content.openNavigationLabel"
           @click="mobileNavigationOpen = !mobileNavigationOpen"
         >
           <X v-if="mobileNavigationOpen" :size="22" aria-hidden="true" />
@@ -79,24 +74,20 @@ function closeMobileNavigation(): void {
         </button>
       </div>
     </div>
-    <nav
-      v-if="mobileNavigationOpen"
-      class="mobile-navigation"
-      :aria-label="content.navigationLabel"
-    >
-      <a
-        v-for="item in content.navigation"
+    <nav v-if="mobileNavigationOpen" class="mobile-navigation" :aria-label="content.navigationLabel">
+      <NuxtLink
+        v-for="item in navigationLinks"
         :key="item.id"
-        :href="navigationItemPath(item.id)"
-        @click="closeMobileNavigation"
+        :to="item.path"
+        @click="closeCompanyWebsiteMobileNavigation"
       >
         {{ item.label }}
         <ArrowUpRight :size="16" :stroke-width="1.7" aria-hidden="true" />
-      </a>
+      </NuxtLink>
     </nav>
-    <div class="subpage-trail">
+    <div v-if="currentPage === 'products' && alternateLanguagePath" class="subpage-trail">
       <div class="content-width">
-        <NuxtLink :to="locale === 'en' ? '/en/products/' : '/products/'">
+        <NuxtLink :to="catalogPath">
           <ArrowLeft :size="14" aria-hidden="true" />
           {{ locale === 'en' ? 'Product directory' : '产品目录' }}
         </NuxtLink>

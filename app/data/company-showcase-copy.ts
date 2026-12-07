@@ -1,7 +1,9 @@
-export type CompanyShowcaseLocale = 'zh-CN' | 'en';
+import type { CompanyWebsitePublicLocale, CompanyWebsitePublicMainPage } from '#shared/company-website-public-route-paths';
+
+export type CompanyShowcaseLocale = CompanyWebsitePublicLocale;
 
 interface NavigationItem {
-  id: string;
+  id: CompanyWebsitePublicMainPage;
   label: string;
 }
 
@@ -12,7 +14,7 @@ interface CompanyWebsiteFeature {
   description: string;
 }
 
-interface CompanyWebsiteCopy {
+export interface CompanyWebsiteCopy {
   htmlLanguage: string;
   documentTitle: string;
   pageDescription: string;
@@ -88,6 +90,7 @@ const companyWebsiteCopy: Record<CompanyShowcaseLocale, CompanyWebsiteCopy> = {
     openNavigationLabel: '展开导航菜单',
     closeNavigationLabel: '收起导航菜单',
     navigation: [
+      { id: 'home', label: '首页' },
       { id: 'company', label: '公司介绍' },
       { id: 'products', label: '产品矩阵' },
       { id: 'manufacturing', label: '制造能力' },
@@ -194,6 +197,7 @@ const companyWebsiteCopy: Record<CompanyShowcaseLocale, CompanyWebsiteCopy> = {
     openNavigationLabel: 'Open navigation menu',
     closeNavigationLabel: 'Close navigation menu',
     navigation: [
+      { id: 'home', label: 'Home' },
       { id: 'company', label: 'Company' },
       { id: 'products', label: 'Products' },
       { id: 'manufacturing', label: 'Manufacturing' },
