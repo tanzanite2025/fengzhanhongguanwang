@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import CompanyWebsiteAdminAccountManagement from '~/components/CompanyWebsiteAdminAccountManagement.vue';
-import type { CurrentCompanyWebsiteAdminAccount } from '~/composables/useCompanyWebsiteAdminSessionState';
 
 definePageMeta({ layout: 'company-website-admin' });
 
@@ -11,20 +10,19 @@ const {
   loginStatusMessage,
 } = useCompanyWebsiteAdminSessionState();
 
-function returnToCompanyWebsiteAdminLoginAfterPasswordChange(): void {
+function returnToCompanyWebsiteAdminLogin(message: string): void {
   loginUsername.value = currentAdminAccount.value?.username || loginUsername.value;
   authenticated.value = false;
   currentAdminAccount.value = undefined;
-  loginStatusMessage.value = '密码已修改，请使用新密码重新登录。';
+  loginStatusMessage.value = message;
 }
-
-const accountForManagement = computed(() => currentAdminAccount.value as CurrentCompanyWebsiteAdminAccount | undefined);
 </script>
 
 <template>
   <CompanyWebsiteAdminAccountManagement
-    v-if="accountForManagement"
-    :current-account="accountForManagement"
-    @password-changed="returnToCompanyWebsiteAdminLoginAfterPasswordChange"
+    v-if="currentAdminAccount"
+    :current-account="currentAdminAccount"
+    @password-changed="returnToCompanyWebsiteAdminLogin('密码已修改，请使用新密码重新登录。')"
+    @session-expired="returnToCompanyWebsiteAdminLogin('登录已失效，请重新登录。')"
   />
 </template>

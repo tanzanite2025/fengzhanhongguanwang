@@ -11,6 +11,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   passwordChanged: [];
+  sessionExpired: [];
 }>();
 
 const accounts = ref<CompanyWebsiteAdminAccount[]>([]);
@@ -18,6 +19,7 @@ const selectedAccountId = ref('');
 const isCreatingAccount = ref(false);
 const saving = ref(false);
 const loading = ref(false);
+const accountListError = ref('');
 const errorMessage = ref('');
 const statusMessage = ref('');
 const accountForm = reactive({
@@ -50,17 +52,30 @@ function showAccountManagementError(error: unknown): string {
 }
 
 async function refreshCompanyWebsiteAdminAccounts(): Promise<void> {
+  if (loading.value) return;
   loading.value = true;
-  errorMessage.value = '';
+  accountListError.value = '';
   try {
-    const result = await $fetch<CompanyWebsiteAdminAccountPayload>('/api/admin/accounts');
+    const result = await $fetch<CompanyWebsiteAdminAccountPayload>('/api/admin/accounts', {
+      retry: 1,
+      retryDelay: 500,
+    });
     accounts.value = result.accounts;
     if (selectedAccountId.value && !accounts.value.some((account) => account.id === selectedAccountId.value)) {
       selectedAccountId.value = '';
       isCreatingAccount.value = false;
     }
   } catch (error) {
-    errorMessage.value = showAccountManagementError(error);
+    const statusCode = error && typeof error === 'object' && 'statusCode' in error
+      ? error.statusCode
+      : undefined;
+    if (statusCode === 401) {
+      emit('sessionExpired');
+      return;
+    }
+    accountListError.value = statusCode
+      ? '暂时无法读取后台账号，请重试。'
+      : '未能连接到服务器，请检查网络后重试。';
   } finally {
     loading.value = false;
   }
@@ -194,6 +209,12 @@ onMounted(refreshCompanyWebsiteAdminAccounts);
 
     <p v-if="errorMessage" class="product-admin-error product-admin-toast">{{ errorMessage }}</p>
     <p v-else-if="statusMessage" class="product-admin-success product-admin-toast">{{ statusMessage }}</p>
+    <div v-if="accountListError" class="product-admin-error product-admin-toast">
+      <p role="alert">{{ accountListError }}</p>
+      <button class="product-admin-secondary-button" type="button" @click="refreshCompanyWebsiteAdminAccounts">
+        重新加载账号
+      </button>
+    </div>
 
     <div class="product-admin-security-card">
       <div class="product-admin-security-card__heading">
@@ -244,7 +265,7 @@ onMounted(refreshCompanyWebsiteAdminAccounts);
           </span>
           <span :class="['product-admin-account-status', { 'is-disabled': account.status === 'disabled' }]" aria-hidden="true" />
         </button>
-        <p v-if="!loading && !accounts.length" class="product-admin-list-empty">还没有后台账号。</p>
+        <p v-if="!loading && !accountListError && !accounts.length" class="product-admin-list-empty">还没有后台账号。</p>
       </aside>
 
       <form
