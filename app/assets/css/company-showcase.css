@@ -116,7 +116,7 @@ h4 {
   position: sticky;
   z-index: 30;
   top: 0;
-  background: rgba(255, 255, 255, 0.88);
+  background: rgba(255, 255, 255, 0.96);
   border-bottom: 1px solid var(--line);
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
@@ -1912,7 +1912,7 @@ h4 {
 }
 
 .product-detail-section {
-  padding-block: 56px 96px;
+  padding-block: 44px 96px;
   background: var(--paper);
 }
 
@@ -1926,7 +1926,7 @@ h4 {
 
 .product-detail-layout {
   display: grid;
-  align-items: start;
+  align-items: center;
   gap: clamp(36px, 6vw, 76px);
   grid-template-columns: 1.08fr 0.92fr;
 }
@@ -1997,9 +1997,7 @@ h4 {
 }
 
 .product-detail-copy {
-  position: sticky;
-  top: 128px;
-  padding-top: 10px;
+  padding-top: 0;
 }
 
 .product-detail-copy h1 {
@@ -2072,7 +2070,7 @@ h4 {
   display: grid;
   gap: 36px;
   grid-template-columns: minmax(0, 1fr) minmax(320px, 0.85fr);
-  margin-top: 72px;
+  margin-top: 56px;
   padding-top: 48px;
   border-top: 1px solid var(--line);
 }
