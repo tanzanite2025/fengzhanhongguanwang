@@ -3,6 +3,7 @@ import { ArrowUp, Mail, Phone } from '@lucide/vue';
 import { getCompanyWebsiteCopy } from '~/data/company-showcase-copy';
 import {
   getCompanyWebsitePublicPagePath,
+  getCompanyWebsitePublicPolicyPath,
   type CompanyWebsitePublicLocale,
 } from '#shared/company-website-public-route-paths';
 
@@ -14,6 +15,7 @@ const content = computed(() => getCompanyWebsiteCopy(props.locale));
 const isEnglish = computed(() => props.locale === 'en');
 const currentYear = new Date().getFullYear();
 const { settings, openWechatModal, openPhoneModal } = useCompanyWebsiteSiteSettings();
+const { policies } = useCompanyWebsitePolicies(() => props.locale);
 const hasWechat = computed(() => Boolean(settings.value.wechatQrImage || settings.value.wechatId));
 const navigationLinks = computed(() =>
   content.value.navigation.map((item) => ({
@@ -21,6 +23,14 @@ const navigationLinks = computed(() =>
     path: getCompanyWebsitePublicPagePath(props.locale, item.id),
   })),
 );
+const policyLinks = computed(() =>
+  policies.value.map((policy) => ({
+    id: policy.id,
+    title: policy.title,
+    path: getCompanyWebsitePublicPolicyPath(props.locale, policy.slug),
+  })),
+);
+const policyCenterPath = computed(() => getCompanyWebsitePublicPolicyPath(props.locale));
 
 function scrollToPageTop(): void {
   if (import.meta.client) {
@@ -98,6 +108,18 @@ function scrollToPageTop(): void {
           <nav class="site-footer__nav" :aria-label="content.navigationLabel">
             <NuxtLink v-for="item in navigationLinks" :key="item.id" :to="item.path">
               {{ item.label }}
+            </NuxtLink>
+          </nav>
+        </div>
+
+        <div>
+          <p class="site-footer__col-title">{{ isEnglish ? 'Policies & Compliance' : '政策与合规' }}</p>
+          <nav class="site-footer__nav" :aria-label="isEnglish ? 'Policies and compliance' : '政策与合规文档'">
+            <NuxtLink v-for="item in policyLinks" :key="item.id" :to="item.path">
+              {{ item.title }}
+            </NuxtLink>
+            <NuxtLink :to="policyCenterPath">
+              {{ isEnglish ? 'Policy Center' : '全部政策中心' }}
             </NuxtLink>
           </nav>
         </div>

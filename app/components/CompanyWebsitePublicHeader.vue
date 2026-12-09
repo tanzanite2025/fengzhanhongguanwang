@@ -9,7 +9,7 @@ import {
 
 const props = defineProps<{
   locale: CompanyWebsitePublicLocale;
-  currentPage: CompanyWebsitePublicMainPage;
+  currentPage: CompanyWebsitePublicMainPage | 'policy';
   alternateLanguagePath?: string;
 }>();
 
@@ -19,7 +19,7 @@ const homePath = computed(() => getCompanyWebsitePublicPagePath(props.locale, 'h
 const catalogPath = computed(() => getCompanyWebsitePublicPagePath(props.locale, 'products'));
 const languagePath = computed(() => props.alternateLanguagePath || getCompanyWebsitePublicPagePath(
   props.locale === 'en' ? 'zh-CN' : 'en',
-  props.currentPage,
+  props.currentPage === 'policy' ? 'home' : props.currentPage,
 ));
 const navigationLinks = computed(() => content.value.navigation.map((item) => ({
   ...item,
@@ -39,8 +39,8 @@ function closeCompanyWebsiteMobileNavigation(): void {
           class="brand-lockup__mark"
           src="/images/fujian-fengzhanhong-company-wordmark.webp"
           alt=""
-          width="720"
-          height="159"
+          width="664"
+          height="128"
         >
         <span class="brand-lockup__caption">COMPOSITE MATERIALS</span>
       </NuxtLink>

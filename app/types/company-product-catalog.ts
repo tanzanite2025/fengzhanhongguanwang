@@ -221,3 +221,45 @@ export interface CompanyWebsiteAdminInquiryMutation {
   status?: CompanyWebsiteInquiryStatus;
   adminNote?: string;
 }
+
+export interface CompanyWebsitePublicPolicy {
+  id: string;
+  slug: string;
+  title: string;
+  summary: string;
+  content: string;
+  version: string;
+  effectiveDate: string;
+  updatedAt: string;
+}
+
+export interface CompanyWebsiteAdminPolicy {
+  id: string;
+  slug: string;
+  titleZh: string;
+  titleEn: string;
+  summaryZh: string;
+  summaryEn: string;
+  contentZh: string;
+  contentEn: string;
+  version: string;
+  effectiveDate: string;
+  sortOrder: number;
+  status: 'draft' | 'published' | 'archived';
+  updatedAt: string;
+}
+
+export interface CompanyWebsiteAdminPolicyPayload {
+  policies: CompanyWebsiteAdminPolicy[];
+}
+
+export interface CompanyWebsitePublicPolicyPayload {
+  locale: CompanyProductLocale;
+  policies: CompanyWebsitePublicPolicy[];
+}
+
+export interface CompanyWebsiteAdminPolicyMutation {
+  operation: 'create' | 'update' | 'delete';
+  id?: string;
+  values?: Record<string, unknown>;
+}

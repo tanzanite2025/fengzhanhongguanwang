@@ -25,3 +25,12 @@ export function getCompanyWebsitePublicProductPath(
   const categoryPath = `${catalogPath}${encodeURIComponent(categorySlug)}/`;
   return productSlug ? `${categoryPath}${encodeURIComponent(productSlug)}/` : categoryPath;
 }
+
+export function getCompanyWebsitePublicPolicyPath(
+  locale: CompanyWebsitePublicLocale,
+  policySlug?: string,
+): string {
+  const localePrefix = locale === 'en' ? '/en' : '';
+  const policyRootPath = `${localePrefix}/policy/`;
+  return policySlug ? `${policyRootPath}${encodeURIComponent(policySlug)}/` : policyRootPath;
+}

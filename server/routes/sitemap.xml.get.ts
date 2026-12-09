@@ -1,8 +1,14 @@
-import { companyWebsitePublicMainPages, getCompanyWebsitePublicPagePath, getCompanyWebsitePublicProductPath } from '#shared/company-website-public-route-paths';
+import {
+  companyWebsitePublicMainPages,
+  getCompanyWebsitePublicPagePath,
+  getCompanyWebsitePublicPolicyPath,
+  getCompanyWebsitePublicProductPath,
+} from '#shared/company-website-public-route-paths';
 import {
   getCompanyProductDatabase,
   listPublishedCompanyProductCategories,
   listPublishedCompanyProducts,
+  listPublishedCompanyWebsitePolicies,
 } from '../utils/company-website-product-database';
 
 function escapeCompanyWebsiteSitemapValue(value: string): string {
@@ -24,6 +30,7 @@ export default defineEventHandler((event) => {
   const database = getCompanyProductDatabase(event);
   const categories = listPublishedCompanyProductCategories(database, 'zh-CN');
   const products = listPublishedCompanyProducts(database, 'zh-CN');
+  const policies = listPublishedCompanyWebsitePolicies(database, 'zh-CN');
 
   const urlEntries: string[] = [];
   const addLocalizedUrl = (chinesePath: string, englishPath: string, priority: string): void => {
@@ -69,6 +76,20 @@ export default defineEventHandler((event) => {
       getCompanyWebsitePublicProductPath('zh-CN', product.categorySlug, product.slug),
       getCompanyWebsitePublicProductPath('en', product.categorySlug, product.slug),
       product.featured ? '0.8' : '0.6',
+    );
+  }
+
+  addLocalizedUrl(
+    getCompanyWebsitePublicPolicyPath('zh-CN'),
+    getCompanyWebsitePublicPolicyPath('en'),
+    '0.5',
+  );
+
+  for (const policy of policies) {
+    addLocalizedUrl(
+      getCompanyWebsitePublicPolicyPath('zh-CN', policy.slug),
+      getCompanyWebsitePublicPolicyPath('en', policy.slug),
+      '0.5',
     );
   }
 

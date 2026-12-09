@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowUpRight, FileDown, FolderTree, MessageSquareText, Package, Share2, ShieldCheck } from '@lucide/vue';
+import { ArrowUpRight, FileDown, FolderTree, MessageSquareText, Package, ScrollText, Share2, ShieldCheck } from '@lucide/vue';
 import {
   companyWebsiteAdminNavigationGroups,
   companyWebsiteAdminPages,
@@ -29,6 +29,7 @@ const cardIcons = {
   [companyWebsiteAdminPages.categories.name]: FolderTree,
   [companyWebsiteAdminPages.downloads.name]: FileDown,
   [companyWebsiteAdminPages.inquiries.name]: MessageSquareText,
+  [companyWebsiteAdminPages.policies.name]: ScrollText,
   [companyWebsiteAdminPages.settings.name]: Share2,
   [companyWebsiteAdminPages.accounts.name]: ShieldCheck,
 } as const;

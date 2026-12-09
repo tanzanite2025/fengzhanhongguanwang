@@ -24,6 +24,11 @@ export const companyWebsiteAdminPages = {
     title: '客户询盘',
     description: '查看官网联系弹窗提交的客户留言、咨询型号与跟进进度。',
   },
+  policies: {
+    name: 'admin-policies',
+    title: '政策法规',
+    description: '集中编辑 Cookie 政策、隐私政策及官网使用条款等合规文档。',
+  },
   settings: {
     name: 'admin-settings',
     title: '联系与社交',
@@ -44,6 +49,7 @@ export const companyWebsiteAdminNavigationGroups = [
       companyWebsiteAdminPages.categories,
       companyWebsiteAdminPages.downloads,
       companyWebsiteAdminPages.inquiries,
+      companyWebsiteAdminPages.policies,
       companyWebsiteAdminPages.settings,
     ],
   },

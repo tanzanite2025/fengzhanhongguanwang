@@ -10,6 +10,7 @@ import {
   LogOut,
   MessageSquareText,
   Package,
+  ScrollText,
   Share2,
   ShieldCheck,
 } from '@lucide/vue';
@@ -39,6 +40,7 @@ const adminNavIcons = {
   [companyWebsiteAdminPages.categories.name]: FolderTree,
   [companyWebsiteAdminPages.downloads.name]: FileDown,
   [companyWebsiteAdminPages.inquiries.name]: MessageSquareText,
+  [companyWebsiteAdminPages.policies.name]: ScrollText,
   [companyWebsiteAdminPages.settings.name]: Share2,
   [companyWebsiteAdminPages.accounts.name]: ShieldCheck,
 } as const;
@@ -125,7 +127,7 @@ onMounted(checkCompanyWebsiteAdminSession);
         <div class="product-admin-login-showcase">
           <div>
             <div class="product-admin-login-brand">
-              <img src="/images/fujian-fengzhanhong-company-wordmark.webp" alt="风展红复材" width="720" height="159">
+              <img src="/images/fujian-fengzhanhong-company-wordmark.webp" alt="风展红复材" width="664" height="128">
             </div>
             <div class="product-admin-login-showcase__copy">
               <span>COMPOSITE MATERIALS ADMIN</span>
@@ -184,7 +186,7 @@ onMounted(checkCompanyWebsiteAdminSession);
       <header class="product-admin-header">
         <div class="product-admin-header__brand">
           <NuxtLink class="product-admin-header__brand-link" :to="{ name: companyWebsiteAdminPages.home.name }">
-            <img src="/images/fujian-fengzhanhong-company-wordmark.webp" alt="风展红复材" width="720" height="159">
+            <img src="/images/fujian-fengzhanhong-company-wordmark.webp" alt="风展红复材" width="664" height="128">
           </NuxtLink>
           <div>
             <strong>官网工作台</strong>

@@ -8,6 +8,7 @@ import {
   initialCompanyWebsiteProductCategories,
   initialCompanyWebsiteProducts,
 } from '../data/company-website-initial-product-catalog';
+import { initialCompanyWebsitePolicies } from '../data/company-website-initial-policies';
 import { ensureCompanyWebsiteAdminOwnerAccount } from './company-website-admin-account-database';
 import type {
   CompanyProductAdminCatalogPayload,
@@ -22,7 +23,9 @@ import type {
   CompanyProductSpecification,
   CompanyProductSummary,
   CompanyWebsiteAdminDocument,
+  CompanyWebsiteAdminPolicy,
   CompanyWebsitePublicDocument,
+  CompanyWebsitePublicPolicy,
   CompanyWebsiteSiteSettings,
 } from '~/types/company-product-catalog';
 
@@ -86,6 +89,23 @@ interface CompanyDocumentDatabaseRow {
   file_url: string;
   file_name: string;
   file_size: number;
+  sort_order: number;
+  status: string;
+  created_at: string;
+  updated_at: string;
+}
+
+interface CompanyPolicyDatabaseRow {
+  id: string;
+  slug: string;
+  title_zh: string;
+  title_en: string;
+  summary_zh: string;
+  summary_en: string;
+  content_zh: string;
+  content_en: string;
+  version: string;
+  effective_date: string;
   sort_order: number;
   status: string;
   created_at: string;
@@ -513,12 +533,46 @@ function createCompanyProductDatabase(databaseFilePath: string): Database.Databa
 
       CREATE INDEX IF NOT EXISTS company_inquiries_status_created
         ON company_inquiries(status, created_at DESC);
+
+      CREATE TABLE IF NOT EXISTS company_policies (
+        id TEXT PRIMARY KEY,
+        slug TEXT NOT NULL UNIQUE,
+        title_zh TEXT NOT NULL,
+        title_en TEXT NOT NULL DEFAULT '',
+        summary_zh TEXT NOT NULL DEFAULT '',
+        summary_en TEXT NOT NULL DEFAULT '',
+        content_zh TEXT NOT NULL DEFAULT '',
+        content_en TEXT NOT NULL DEFAULT '',
+        version TEXT NOT NULL DEFAULT 'v1.0',
+        effective_date TEXT NOT NULL DEFAULT '',
+        sort_order INTEGER NOT NULL DEFAULT 0,
+        status TEXT NOT NULL DEFAULT 'draft' CHECK(status IN ('draft', 'published', 'archived')),
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+
+      CREATE INDEX IF NOT EXISTS company_policies_status_sort
+        ON company_policies(status, sort_order);
     `);
     const settingsNow = new Date().toISOString();
     database.prepare(
       'INSERT OR IGNORE INTO company_site_settings (key, value_json, updated_at) VALUES (?, ?, ?)',
     ).run('contact_channels', JSON.stringify(DEFAULT_CONTACT_SITE_SETTINGS), settingsNow);
-    database.pragma('user_version = 7');
+    const seedPolicyStatement = database.prepare(`
+      INSERT OR IGNORE INTO company_policies (
+        id, slug, title_zh, title_en, summary_zh, summary_en,
+        content_zh, content_en, version, effective_date,
+        sort_order, status, created_at, updated_at
+      ) VALUES (
+        @id, @slug, @titleZh, @titleEn, @summaryZh, @summaryEn,
+        @contentZh, @contentEn, @version, @effectiveDate,
+        @sortOrder, @status, @now, @now
+      )
+    `);
+    for (const policy of initialCompanyWebsitePolicies) {
+      seedPolicyStatement.run({ ...policy, id: randomUUID(), now: settingsNow });
+    }
+    database.pragma('user_version = 8');
   } else {
     if (databaseSchemaVersion < 3) {
       migrateCompanyProductDatabaseToCompleteProductCatalog(database);
@@ -628,6 +682,47 @@ function createCompanyProductDatabase(databaseFilePath: string): Database.Databa
             ON company_inquiries(status, created_at DESC);
         `);
         database.pragma('user_version = 7');
+      })();
+    }
+    if (databaseSchemaVersion < 8) {
+      database.transaction(() => {
+        database.exec(`
+          CREATE TABLE IF NOT EXISTS company_policies (
+            id TEXT PRIMARY KEY,
+            slug TEXT NOT NULL UNIQUE,
+            title_zh TEXT NOT NULL,
+            title_en TEXT NOT NULL DEFAULT '',
+            summary_zh TEXT NOT NULL DEFAULT '',
+            summary_en TEXT NOT NULL DEFAULT '',
+            content_zh TEXT NOT NULL DEFAULT '',
+            content_en TEXT NOT NULL DEFAULT '',
+            version TEXT NOT NULL DEFAULT 'v1.0',
+            effective_date TEXT NOT NULL DEFAULT '',
+            sort_order INTEGER NOT NULL DEFAULT 0,
+            status TEXT NOT NULL DEFAULT 'draft' CHECK(status IN ('draft', 'published', 'archived')),
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+          );
+
+          CREATE INDEX IF NOT EXISTS company_policies_status_sort
+            ON company_policies(status, sort_order);
+        `);
+        const now = new Date().toISOString();
+        const seedPolicyStatement = database.prepare(`
+          INSERT OR IGNORE INTO company_policies (
+            id, slug, title_zh, title_en, summary_zh, summary_en,
+            content_zh, content_en, version, effective_date,
+            sort_order, status, created_at, updated_at
+          ) VALUES (
+            @id, @slug, @titleZh, @titleEn, @summaryZh, @summaryEn,
+            @contentZh, @contentEn, @version, @effectiveDate,
+            @sortOrder, @status, @now, @now
+          )
+        `);
+        for (const policy of initialCompanyWebsitePolicies) {
+          seedPolicyStatement.run({ ...policy, id: randomUUID(), now });
+        }
+        database.pragma('user_version = 8');
       })();
     }
   }
@@ -1127,5 +1222,104 @@ export function deleteAdminCompanyWebsiteInquiry(database: Database.Database, id
   const result = database.prepare('DELETE FROM company_inquiries WHERE id = ?').run(id);
   if (result.changes === 0) {
     throw createError({ statusCode: 404, statusMessage: 'Inquiry not found' });
+  }
+}
+
+function mapAdminPolicy(row: CompanyPolicyDatabaseRow): CompanyWebsiteAdminPolicy {
+  return {
+    id: row.id,
+    slug: row.slug,
+    titleZh: row.title_zh,
+    titleEn: row.title_en,
+    summaryZh: row.summary_zh,
+    summaryEn: row.summary_en,
+    contentZh: row.content_zh,
+    contentEn: row.content_en,
+    version: row.version,
+    effectiveDate: row.effective_date,
+    sortOrder: row.sort_order,
+    status: row.status as CompanyWebsiteAdminPolicy['status'],
+    updatedAt: row.updated_at,
+  };
+}
+
+function mapPublicPolicy(
+  row: CompanyPolicyDatabaseRow,
+  locale: CompanyProductLocale,
+): CompanyWebsitePublicPolicy {
+  return {
+    id: row.id,
+    slug: row.slug,
+    title: locale === 'en' ? (row.title_en || row.title_zh) : row.title_zh,
+    summary: locale === 'en' ? (row.summary_en || row.summary_zh) : row.summary_zh,
+    content: locale === 'en' ? (row.content_en || row.content_zh) : row.content_zh,
+    version: row.version,
+    effectiveDate: row.effective_date,
+    updatedAt: row.updated_at,
+  };
+}
+
+export function listPublishedCompanyWebsitePolicies(
+  database: Database.Database,
+  locale: CompanyProductLocale,
+): CompanyWebsitePublicPolicy[] {
+  const rows = database.prepare(`
+    SELECT * FROM company_policies
+    WHERE status = 'published'
+    ORDER BY sort_order ASC, updated_at DESC
+  `).all() as CompanyPolicyDatabaseRow[];
+
+  return rows.map((row) => mapPublicPolicy(row, locale));
+}
+
+export function listAdminCompanyWebsitePolicies(
+  database: Database.Database,
+): CompanyWebsiteAdminPolicy[] {
+  const rows = database.prepare(`
+    SELECT * FROM company_policies
+    ORDER BY sort_order ASC, updated_at DESC
+  `).all() as CompanyPolicyDatabaseRow[];
+
+  return rows.map(mapAdminPolicy);
+}
+
+export function saveAdminCompanyWebsitePolicy(
+  database: Database.Database,
+  values: Omit<CompanyWebsiteAdminPolicy, 'id' | 'updatedAt'>,
+  id?: string,
+): string {
+  const now = new Date().toISOString();
+  const policyId = id || randomUUID();
+  database.prepare(`
+    INSERT INTO company_policies (
+      id, slug, title_zh, title_en, summary_zh, summary_en,
+      content_zh, content_en, version, effective_date,
+      sort_order, status, created_at, updated_at
+    ) VALUES (
+      @id, @slug, @titleZh, @titleEn, @summaryZh, @summaryEn,
+      @contentZh, @contentEn, @version, @effectiveDate,
+      @sortOrder, @status, @now, @now
+    )
+    ON CONFLICT(id) DO UPDATE SET
+      slug = excluded.slug,
+      title_zh = excluded.title_zh,
+      title_en = excluded.title_en,
+      summary_zh = excluded.summary_zh,
+      summary_en = excluded.summary_en,
+      content_zh = excluded.content_zh,
+      content_en = excluded.content_en,
+      version = excluded.version,
+      effective_date = excluded.effective_date,
+      sort_order = excluded.sort_order,
+      status = excluded.status,
+      updated_at = excluded.updated_at
+  `).run({ ...values, id: policyId, now });
+  return policyId;
+}
+
+export function deleteAdminCompanyWebsitePolicy(database: Database.Database, id: string): void {
+  const result = database.prepare('DELETE FROM company_policies WHERE id = ?').run(id);
+  if (result.changes === 0) {
+    throw createError({ statusCode: 404, statusMessage: 'Policy not found' });
   }
 }
