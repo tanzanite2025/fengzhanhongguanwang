@@ -94,7 +94,7 @@ async function validateRestoredCompanyProductDatabase() {
   try {
     const integrityResult = database.pragma('integrity_check', { simple: true });
     const schemaVersion = Number(database.pragma('user_version', { simple: true }));
-    if (integrityResult !== 'ok' || schemaVersion > 6) {
+    if (integrityResult !== 'ok' || schemaVersion > 7) {
       throw new Error('Restored product database failed its integrity or version check');
     }
 

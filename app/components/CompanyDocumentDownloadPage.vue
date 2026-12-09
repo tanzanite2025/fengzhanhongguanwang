@@ -12,6 +12,7 @@ const props = defineProps<{
 
 const isEnglish = computed(() => props.locale === 'en');
 const getCompanyWebsiteAbsoluteUrl = useCompanyWebsiteAbsoluteUrl();
+const { openInquiryModal } = useCompanyWebsiteSiteSettings();
 
 const { data } = await useAsyncData(
   `company-public-documents-${props.locale}`,
@@ -215,10 +216,14 @@ useHead(() => ({
             <FolderOpen :size="36" :stroke-width="1.4" aria-hidden="true" />
             <h2>{{ isEnglish ? 'Product catalogs are being prepared' : '产品 PDF 图册正在整理上传' }}</h2>
             <p>{{ isEnglish ? 'Contact our team directly for the latest specifications and OEM/ODM brochures.' : '欢迎联系风展红团队直接获取最新电子图册与详细产品规格书。' }}</p>
-            <NuxtLink class="button button--accent" :to="contactPath">
+            <button
+              type="button"
+              class="button button--accent"
+              @click="openInquiryModal(isEnglish ? 'Product Catalogs (PDF)' : '产品 PDF 图册与规格书')"
+            >
               {{ isEnglish ? 'Contact the factory' : '联系工厂获取资料' }}
               <ArrowRight :size="16" aria-hidden="true" />
-            </NuxtLink>
+            </button>
           </div>
         </div>
       </section>

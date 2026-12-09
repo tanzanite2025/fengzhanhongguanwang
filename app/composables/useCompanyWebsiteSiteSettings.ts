@@ -21,7 +21,8 @@ export function useCompanyWebsiteSiteSettings() {
   );
 
   const settings = computed(() => data.value?.settings || EMPTY_SETTINGS);
-  const activeContactModal = useState<'wechat' | 'phone' | null>('company-website-contact-modal', () => null);
+  const activeContactModal = useState<'wechat' | 'phone' | 'inquiry' | null>('company-website-contact-modal', () => null);
+  const inquiryProductInterest = useState<string>('company-website-inquiry-product', () => '');
 
   function openWechatModal(): void {
     activeContactModal.value = 'wechat';
@@ -31,6 +32,11 @@ export function useCompanyWebsiteSiteSettings() {
     activeContactModal.value = 'phone';
   }
 
+  function openInquiryModal(productInterest?: string): void {
+    inquiryProductInterest.value = (productInterest || '').trim();
+    activeContactModal.value = 'inquiry';
+  }
+
   function closeContactModal(): void {
     activeContactModal.value = null;
   }
@@ -38,8 +44,10 @@ export function useCompanyWebsiteSiteSettings() {
   return {
     settings,
     activeContactModal,
+    inquiryProductInterest,
     openWechatModal,
     openPhoneModal,
+    openInquiryModal,
     closeContactModal,
   };
 }

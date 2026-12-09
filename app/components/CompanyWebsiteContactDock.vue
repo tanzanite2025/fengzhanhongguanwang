@@ -1,34 +1,95 @@
 <script setup lang="ts">
-import { Check, Copy, Mail, Phone, X } from '@lucide/vue';
+import { Check, CheckCircle2, Copy, Mail, MapPin, MessageSquarePlus, Phone, Send, X } from '@lucide/vue';
 import type { CompanyWebsitePublicLocale } from '#shared/company-website-public-route-paths';
+import { getCompanyWebsiteCopy } from '~/data/company-showcase-copy';
 
 const props = defineProps<{
   locale: CompanyWebsitePublicLocale;
 }>();
 
+const route = useRoute();
 const isEnglish = computed(() => props.locale === 'en');
+const siteCopy = computed(() => getCompanyWebsiteCopy(props.locale));
 const {
   settings,
   activeContactModal,
+  inquiryProductInterest,
   openWechatModal,
   openPhoneModal,
+  openInquiryModal,
   closeContactModal,
 } = useCompanyWebsiteSiteSettings();
 
 const copiedPhone = ref(false);
 const hasWechat = computed(() => Boolean(settings.value.wechatQrImage || settings.value.wechatId));
-const hasAnyChannel = computed(() => Boolean(
-  hasWechat.value
-  || settings.value.phone
-  || settings.value.email
-  || settings.value.whatsappUrl
-  || settings.value.facebookUrl
-  || settings.value.instagramUrl
-  || settings.value.youtubeUrl
-  || settings.value.linkedinUrl,
-));
-
 const normalizedTelHref = computed(() => `tel:${settings.value.phone.replace(/[^\d+]/g, '')}`);
+
+const inquiryForm = reactive({
+  name: '',
+  company: '',
+  phone: '',
+  email: '',
+  productInterest: '',
+  message: '',
+  websiteTrap: '',
+});
+const submittingInquiry = ref(false);
+const inquiryErrorMessage = ref('');
+const inquirySubmittedId = ref('');
+
+watch(
+  () => [activeContactModal.value, inquiryProductInterest.value] as const,
+  ([modalMode, prefillProduct]) => {
+    if (modalMode === 'inquiry') {
+      inquiryForm.productInterest = prefillProduct;
+      inquiryErrorMessage.value = '';
+      inquirySubmittedId.value = '';
+    }
+  },
+);
+
+function resetInquiryForAnother(): void {
+  inquirySubmittedId.value = '';
+  inquiryErrorMessage.value = '';
+  inquiryForm.message = '';
+}
+
+function getInquirySubmitErrorMessage(error: unknown): string {
+  if (error && typeof error === 'object' && 'data' in error) {
+    const responseData = (error as { data?: { statusMessage?: string; message?: string } }).data;
+    if (responseData?.statusMessage) return responseData.statusMessage;
+    if (responseData?.message) return responseData.message;
+  }
+  if (error instanceof Error && error.message) return error.message;
+  return isEnglish.value
+    ? 'Unable to submit right now. Please contact us directly by phone or WeChat.'
+    : '提交暂时失败，您也可以直接拨打上方电话或微信扫码联系我们。';
+}
+
+async function submitInquiryForm(): Promise<void> {
+  inquiryErrorMessage.value = '';
+  submittingInquiry.value = true;
+  try {
+    const result = await $fetch<{ submitted: boolean; id: string }>('/api/public/inquiries', {
+      method: 'POST',
+      body: {
+        ...inquiryForm,
+        locale: props.locale,
+        sourcePage: route.fullPath || '/',
+      },
+    });
+    inquirySubmittedId.value = result.id;
+    inquiryForm.name = '';
+    inquiryForm.company = '';
+    inquiryForm.phone = '';
+    inquiryForm.email = '';
+    inquiryForm.message = '';
+  } catch (error) {
+    inquiryErrorMessage.value = getInquirySubmitErrorMessage(error);
+  } finally {
+    submittingInquiry.value = false;
+  }
+}
 
 async function copyPhoneNumber(): Promise<void> {
   if (!import.meta.client || !settings.value.phone) return;
@@ -60,10 +121,20 @@ onBeforeUnmount(() => {
 
 <template>
   <aside
-    v-if="hasAnyChannel"
     class="floating-contact-dock"
     :aria-label="isEnglish ? 'Quick contact channels' : '快捷联系渠道'"
   >
+    <button
+      type="button"
+      class="floating-contact-dock__item floating-contact-dock__item--inquiry"
+      :title="isEnglish ? 'Inquiry / Request Quote' : '合作留言 / 询盘报价'"
+      :aria-label="isEnglish ? 'Open contact and inquiry form' : '打开联系与留资表单'"
+      @click="openInquiryModal()"
+    >
+      <MessageSquarePlus :size="18" :stroke-width="1.9" aria-hidden="true" />
+      <span>{{ isEnglish ? 'Inquiry' : '留言' }}</span>
+    </button>
+
     <button
       v-if="hasWechat"
       type="button"
@@ -185,10 +256,196 @@ onBeforeUnmount(() => {
       class="contact-modal-backdrop"
       role="dialog"
       aria-modal="true"
-      :aria-label="activeContactModal === 'wechat' ? (isEnglish ? 'WeChat QR Code' : '微信二维码') : (isEnglish ? 'Contact Phone' : '联系电话')"
+      :aria-label="
+        activeContactModal === 'inquiry'
+          ? (isEnglish ? 'Contact & Inquiry Form' : '联系风展红与合作留资')
+          : activeContactModal === 'wechat'
+            ? (isEnglish ? 'WeChat QR Code' : '微信二维码')
+            : (isEnglish ? 'Contact Phone' : '联系电话')
+      "
       @click.self="closeContactModal"
     >
-      <div class="contact-modal-card">
+      <div v-if="activeContactModal === 'inquiry'" class="contact-inquiry-modal">
+        <button
+          type="button"
+          class="contact-modal-close"
+          :aria-label="isEnglish ? 'Close' : '关闭'"
+          @click="closeContactModal"
+        >
+          <X :size="18" aria-hidden="true" />
+        </button>
+
+        <div class="contact-inquiry-modal__info">
+          <div>
+            <span class="contact-inquiry-kicker">DIRECT FACTORY CONTACT</span>
+            <h3>{{ siteCopy.contact.companyName }}</h3>
+            <p class="contact-inquiry-modal__lead">
+              {{
+                isEnglish
+                  ? 'Reach our engineering & sales team directly via phone, WeChat, email, or leave your project brief on the right.'
+                  : '欢迎直接通过右侧表单留下您的联系信息，或通过以下工厂官方联系方式与我们实时对接选型、打样及报价。'
+              }}
+            </p>
+          </div>
+
+          <div class="contact-inquiry-channels">
+            <div v-if="settings.phone" class="contact-inquiry-channel-item">
+              <span>{{ isEnglish ? 'Phone / WeChat' : '联系电话 / 微信' }}</span>
+              <div class="contact-inquiry-channel-row">
+                <a :href="normalizedTelHref">{{ settings.phone }}</a>
+                <button type="button" class="contact-inquiry-copy-chip" @click="copyPhoneNumber">
+                  <Check v-if="copiedPhone" :size="13" aria-hidden="true" />
+                  <Copy v-else :size="13" aria-hidden="true" />
+                  {{ copiedPhone ? (isEnglish ? 'Copied' : '已复制') : (isEnglish ? 'Copy' : '复制') }}
+                </button>
+              </div>
+            </div>
+
+            <div v-if="settings.email" class="contact-inquiry-channel-item">
+              <span>{{ isEnglish ? 'Email' : '联系邮箱' }}</span>
+              <a :href="`mailto:${settings.email}`">{{ settings.email }}</a>
+            </div>
+
+            <div class="contact-inquiry-channel-item">
+              <span>{{ siteCopy.contact.addressLabel }}</span>
+              <p class="contact-inquiry-address">
+                <MapPin :size="14" aria-hidden="true" />
+                <span>{{ siteCopy.contact.address }}</span>
+              </p>
+            </div>
+          </div>
+
+          <div v-if="hasWechat && settings.wechatQrImage" class="contact-inquiry-qr-box">
+            <img
+              :src="settings.wechatQrImage"
+              :alt="isEnglish ? 'Fengzhanhong WeChat QR Code' : '风展红微信二维码'"
+              width="120"
+              height="120"
+            >
+            <div>
+              <strong>{{ isEnglish ? 'Scan via WeChat' : '微信扫码添加商务对接' }}</strong>
+              <p>{{ settings.wechatId ? `${isEnglish ? 'ID' : '微信号'}: ${settings.wechatId}` : settings.phone }}</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="contact-inquiry-modal__form-pane">
+          <template v-if="inquirySubmittedId">
+            <div class="contact-inquiry-success">
+              <span class="contact-inquiry-success__icon" aria-hidden="true">
+                <CheckCircle2 :size="36" :stroke-width="1.8" />
+              </span>
+              <h3>{{ isEnglish ? 'Inquiry Received' : '已收到您的合作意向' }}</h3>
+              <p>
+                {{
+                  isEnglish
+                    ? 'Thank you for reaching out. Our engineering and sales team will review your inquiry and follow up shortly.'
+                    : '感谢您的留言，风展红业务与技术团队会尽快通过您预留的电话、微信或邮箱与您联系。'
+                }}
+              </p>
+              <div class="contact-inquiry-success__actions">
+                <button type="button" class="button button--accent" @click="closeContactModal">
+                  {{ isEnglish ? 'Done' : '关闭窗口' }}
+                </button>
+                <button type="button" class="contact-modal-copy-btn" @click="resetInquiryForAnother">
+                  {{ isEnglish ? 'Send another inquiry' : '再提交一条需求' }}
+                </button>
+              </div>
+            </div>
+          </template>
+
+          <form v-else class="contact-inquiry-form" @submit.prevent="submitInquiryForm">
+            <span class="contact-modal-kicker">{{ isEnglish ? 'PROJECT INQUIRY' : 'ONLINE INQUIRY · 在线留言' }}</span>
+            <h3>{{ isEnglish ? 'Tell Us About Your Requirements' : '留下您的联系方式与需求' }}</h3>
+
+            <div class="contact-inquiry-form__honeypot" aria-hidden="true">
+              <label>
+                Website
+                <input v-model="inquiryForm.websiteTrap" type="text" tabindex="-1" autocomplete="off">
+              </label>
+            </div>
+
+            <div class="contact-inquiry-form__grid">
+              <label class="contact-inquiry-field">
+                <span>{{ isEnglish ? 'Your Name *' : '您的称呼 *' }}</span>
+                <input
+                  v-model="inquiryForm.name"
+                  required
+                  maxlength="80"
+                  :placeholder="isEnglish ? 'e.g. Alex Chen' : '例如：陈先生 / 李小姐'"
+                >
+              </label>
+
+              <label class="contact-inquiry-field">
+                <span>{{ isEnglish ? 'Company / Brand' : '公司 / 品牌名称' }}</span>
+                <input
+                  v-model="inquiryForm.company"
+                  maxlength="120"
+                  :placeholder="isEnglish ? 'Optional' : '选填'"
+                >
+              </label>
+
+              <label class="contact-inquiry-field">
+                <span>{{ isEnglish ? 'Phone / WeChat / WhatsApp' : '电话 / 微信号 / WhatsApp' }}</span>
+                <input
+                  v-model="inquiryForm.phone"
+                  maxlength="80"
+                  :placeholder="isEnglish ? 'Phone or messaging ID' : '方便我们添加或回电'"
+                >
+              </label>
+
+              <label class="contact-inquiry-field">
+                <span>{{ isEnglish ? 'Email Address' : '电子邮箱' }}</span>
+                <input
+                  v-model="inquiryForm.email"
+                  type="email"
+                  maxlength="160"
+                  placeholder="name@company.com"
+                >
+              </label>
+            </div>
+
+            <p class="contact-inquiry-form__hint">
+              {{ isEnglish ? '* Provide at least one contact method (Phone/WeChat or Email).' : '* 电话 / 微信 与 电子邮箱 至少填写其中一项。' }}
+            </p>
+
+            <label class="contact-inquiry-field">
+              <span>{{ isEnglish ? 'Interested Model / Product' : '意向产品 / 型号' }}</span>
+              <input
+                v-model="inquiryForm.productInterest"
+                maxlength="160"
+                :placeholder="isEnglish ? 'e.g. R45 Carbon Rim / OEM Wheelset' : '例如：R45 碳纤维车圈 / OEM 定制'"
+              >
+            </label>
+
+            <label class="contact-inquiry-field">
+              <span>{{ isEnglish ? 'Project Details / Quantity *' : '合作需求说明 *' }}</span>
+              <textarea
+                v-model="inquiryForm.message"
+                required
+                rows="3"
+                maxlength="2000"
+                :placeholder="
+                  isEnglish
+                    ? 'Rim depth, internal width, layup version, estimated order volume, or sample requests...'
+                    : '请简述框高、内宽、孔数、表面工艺、预计数量或打样需求…'
+                "
+              />
+            </label>
+
+            <p v-if="inquiryErrorMessage" class="contact-inquiry-form__error" role="alert">
+              {{ inquiryErrorMessage }}
+            </p>
+
+            <button class="button button--accent contact-inquiry-form__submit" type="submit" :disabled="submittingInquiry">
+              <Send :size="16" aria-hidden="true" />
+              {{ submittingInquiry ? (isEnglish ? 'Submitting…' : '正在提交…') : (isEnglish ? 'Submit Inquiry' : '提交合作意向') }}
+            </button>
+          </form>
+        </div>
+      </div>
+
+      <div v-else class="contact-modal-card">
         <button
           type="button"
           class="contact-modal-close"

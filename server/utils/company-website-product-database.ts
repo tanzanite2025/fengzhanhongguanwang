@@ -323,7 +323,7 @@ function createCompanyProductDatabase(databaseFilePath: string): Database.Databa
   ).get();
   const databaseSchemaVersion = Number(database.pragma('user_version', { simple: true }));
 
-  if (databaseSchemaVersion > 6) {
+  if (databaseSchemaVersion > 7) {
     database.close();
     throw new Error('Product database schema is newer than this application version');
   }
@@ -492,12 +492,33 @@ function createCompanyProductDatabase(databaseFilePath: string): Database.Databa
         value_json TEXT NOT NULL,
         updated_at TEXT NOT NULL
       );
+
+      CREATE TABLE IF NOT EXISTS company_inquiries (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        company TEXT NOT NULL DEFAULT '',
+        email TEXT NOT NULL DEFAULT '',
+        phone TEXT NOT NULL DEFAULT '',
+        country TEXT NOT NULL DEFAULT '',
+        product_interest TEXT NOT NULL DEFAULT '',
+        message TEXT NOT NULL,
+        locale TEXT NOT NULL DEFAULT 'zh-CN',
+        source_page TEXT NOT NULL DEFAULT '',
+        client_ip TEXT NOT NULL DEFAULT '',
+        status TEXT NOT NULL DEFAULT 'new' CHECK(status IN ('new', 'contacted', 'archived')),
+        admin_note TEXT NOT NULL DEFAULT '',
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+
+      CREATE INDEX IF NOT EXISTS company_inquiries_status_created
+        ON company_inquiries(status, created_at DESC);
     `);
     const settingsNow = new Date().toISOString();
     database.prepare(
       'INSERT OR IGNORE INTO company_site_settings (key, value_json, updated_at) VALUES (?, ?, ?)',
     ).run('contact_channels', JSON.stringify(DEFAULT_CONTACT_SITE_SETTINGS), settingsNow);
-    database.pragma('user_version = 6');
+    database.pragma('user_version = 7');
   } else {
     if (databaseSchemaVersion < 3) {
       migrateCompanyProductDatabaseToCompleteProductCatalog(database);
@@ -580,6 +601,33 @@ function createCompanyProductDatabase(databaseFilePath: string): Database.Databa
           'INSERT OR IGNORE INTO company_site_settings (key, value_json, updated_at) VALUES (?, ?, ?)',
         ).run('contact_channels', JSON.stringify(DEFAULT_CONTACT_SITE_SETTINGS), settingsNow);
         database.pragma('user_version = 6');
+      })();
+    }
+    if (databaseSchemaVersion < 7) {
+      database.transaction(() => {
+        database.exec(`
+          CREATE TABLE IF NOT EXISTS company_inquiries (
+            id TEXT PRIMARY KEY,
+            name TEXT NOT NULL,
+            company TEXT NOT NULL DEFAULT '',
+            email TEXT NOT NULL DEFAULT '',
+            phone TEXT NOT NULL DEFAULT '',
+            country TEXT NOT NULL DEFAULT '',
+            product_interest TEXT NOT NULL DEFAULT '',
+            message TEXT NOT NULL,
+            locale TEXT NOT NULL DEFAULT 'zh-CN',
+            source_page TEXT NOT NULL DEFAULT '',
+            client_ip TEXT NOT NULL DEFAULT '',
+            status TEXT NOT NULL DEFAULT 'new' CHECK(status IN ('new', 'contacted', 'archived')),
+            admin_note TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+          );
+
+          CREATE INDEX IF NOT EXISTS company_inquiries_status_created
+            ON company_inquiries(status, created_at DESC);
+        `);
+        database.pragma('user_version = 7');
       })();
     }
   }
@@ -977,4 +1025,107 @@ export function saveCompanyWebsiteSiteSettings(
     now,
   });
   return { ...values, updatedAt: now };
+}
+
+interface CompanyInquiryDatabaseRow {
+  id: string;
+  name: string;
+  company: string;
+  email: string;
+  phone: string;
+  country: string;
+  product_interest: string;
+  message: string;
+  locale: string;
+  source_page: string;
+  client_ip: string;
+  status: string;
+  admin_note: string;
+  created_at: string;
+  updated_at: string;
+}
+
+function mapCompanyInquiry(row: CompanyInquiryDatabaseRow) {
+  return {
+    id: row.id,
+    name: row.name,
+    company: row.company,
+    email: row.email,
+    phone: row.phone,
+    country: row.country,
+    productInterest: row.product_interest,
+    message: row.message,
+    locale: normalizeCompanyProductLocale(row.locale),
+    sourcePage: row.source_page,
+    clientIp: row.client_ip,
+    status: row.status as 'new' | 'contacted' | 'archived',
+    adminNote: row.admin_note,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+export function createCompanyWebsiteInquiry(
+  database: Database.Database,
+  values: {
+    name: string;
+    company: string;
+    email: string;
+    phone: string;
+    country: string;
+    productInterest: string;
+    message: string;
+    locale: CompanyProductLocale;
+    sourcePage: string;
+    clientIp: string;
+  },
+) {
+  const id = randomUUID();
+  const now = new Date().toISOString();
+  database.prepare(`
+    INSERT INTO company_inquiries (
+      id, name, company, email, phone, country, product_interest,
+      message, locale, source_page, client_ip, status, admin_note, created_at, updated_at
+    ) VALUES (
+      @id, @name, @company, @email, @phone, @country, @productInterest,
+      @message, @locale, @sourcePage, @clientIp, 'new', '', @now, @now
+    )
+  `).run({ ...values, id, now });
+
+  return { id, createdAt: now };
+}
+
+export function listAdminCompanyWebsiteInquiries(database: Database.Database) {
+  const rows = database.prepare(`
+    SELECT * FROM company_inquiries
+    ORDER BY
+      CASE status WHEN 'new' THEN 0 WHEN 'contacted' THEN 1 ELSE 2 END ASC,
+      created_at DESC
+  `).all() as CompanyInquiryDatabaseRow[];
+
+  return rows.map(mapCompanyInquiry);
+}
+
+export function updateAdminCompanyWebsiteInquiry(
+  database: Database.Database,
+  id: string,
+  values: { status: 'new' | 'contacted' | 'archived'; adminNote: string },
+): void {
+  const now = new Date().toISOString();
+  const result = database.prepare(`
+    UPDATE company_inquiries
+    SET status = @status, admin_note = @adminNote, updated_at = @now
+    WHERE id = @id
+  `).run({ id, status: values.status, adminNote: values.adminNote, now });
+
+  if (result.changes === 0) {
+    throw createError({ statusCode: 404, statusMessage: 'Inquiry not found' });
+  }
+}
+
+export function deleteAdminCompanyWebsiteInquiry(database: Database.Database, id: string): void {
+  const result = database.prepare('DELETE FROM company_inquiries WHERE id = ?').run(id);
+  if (result.changes === 0) {
+    throw createError({ statusCode: 404, statusMessage: 'Inquiry not found' });
+  }
 }

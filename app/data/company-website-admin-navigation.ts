@@ -19,6 +19,11 @@ export const companyWebsiteAdminPages = {
     title: '资料下载',
     description: '上传并管理官网公开下载的 PDF 产品图册与技术手册。',
   },
+  inquiries: {
+    name: 'admin-inquiries',
+    title: '客户询盘',
+    description: '查看官网联系弹窗提交的客户留言、咨询型号与跟进进度。',
+  },
   settings: {
     name: 'admin-settings',
     title: '联系与社交',
@@ -38,6 +43,7 @@ export const companyWebsiteAdminNavigationGroups = [
       companyWebsiteAdminPages.products,
       companyWebsiteAdminPages.categories,
       companyWebsiteAdminPages.downloads,
+      companyWebsiteAdminPages.inquiries,
       companyWebsiteAdminPages.settings,
     ],
   },

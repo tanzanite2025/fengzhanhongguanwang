@@ -190,3 +190,34 @@ export interface CompanyWebsiteSiteSettings {
   linkedinUrl: string;
   updatedAt: string;
 }
+
+export type CompanyWebsiteInquiryStatus = 'new' | 'contacted' | 'archived';
+
+export interface CompanyWebsiteInquiry {
+  id: string;
+  name: string;
+  company: string;
+  email: string;
+  phone: string;
+  country: string;
+  productInterest: string;
+  message: string;
+  locale: CompanyProductLocale;
+  sourcePage: string;
+  clientIp: string;
+  status: CompanyWebsiteInquiryStatus;
+  adminNote: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CompanyWebsiteAdminInquiryPayload {
+  inquiries: CompanyWebsiteInquiry[];
+}
+
+export interface CompanyWebsiteAdminInquiryMutation {
+  operation: 'update' | 'delete';
+  id: string;
+  status?: CompanyWebsiteInquiryStatus;
+  adminNote?: string;
+}

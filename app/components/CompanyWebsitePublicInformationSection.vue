@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowRight, ArrowUpRight, MapPin, Phone, QrCode } from '@lucide/vue';
+import { ArrowRight, ArrowUpRight, MapPin, MessageSquarePlus, Phone, QrCode } from '@lucide/vue';
 import type { CompanyWebsiteCopy } from '~/data/company-showcase-copy';
 import type { CompanyWebsitePublicInformationPage } from '#shared/company-website-public-route-paths';
 
@@ -11,7 +11,7 @@ const props = defineProps<{
 
 const headingLevel = computed(() => props.standalone ? 'h1' : 'h2');
 const mapHref = computed(() => 'https://www.openstreetmap.org/search?query=' + encodeURIComponent(props.content.contact.mapQuery));
-const { settings, openWechatModal } = useCompanyWebsiteSiteSettings();
+const { settings, openWechatModal, openInquiryModal } = useCompanyWebsiteSiteSettings();
 const isEnglish = computed(() => props.content.htmlLanguage === 'en');
 const hasWechat = computed(() => Boolean(settings.value.wechatQrImage || settings.value.wechatId));
 </script>
@@ -134,6 +134,16 @@ const hasWechat = computed(() => Boolean(settings.value.wechatQrImage || setting
           <button v-if="hasWechat" type="button" @click="openWechatModal">
             <QrCode :size="15" aria-hidden="true" />
             <span>{{ isEnglish ? 'WeChat QR Code' : '微信扫码联系' }}</span>
+          </button>
+          <button type="button" class="contact-details__inquiry-btn" @click="openInquiryModal()">
+            <MessageSquarePlus :size="15" aria-hidden="true" />
+            <span>{{ isEnglish ? 'Send an Inquiry' : '在线填写合作意向' }}</span>
+          </button>
+        </div>
+        <div v-else class="contact-details__channels">
+          <button type="button" class="contact-details__inquiry-btn" @click="openInquiryModal()">
+            <MessageSquarePlus :size="15" aria-hidden="true" />
+            <span>{{ isEnglish ? 'Send an Inquiry' : '在线填写合作意向' }}</span>
           </button>
         </div>
         <a :href="mapHref" target="_blank" rel="noreferrer">

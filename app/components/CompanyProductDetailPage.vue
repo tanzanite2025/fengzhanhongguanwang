@@ -35,8 +35,14 @@ if (!product.value) {
 
 const pageTitle = computed(() => product.value?.metaTitle || product.value?.name || 'Fengzhanhong product');
 const pageDescription = computed(() => product.value?.metaDescription || product.value?.summary || '');
-const contactPath = computed(() => getCompanyWebsitePublicPagePath(props.locale, 'contact'));
 const downloadsPath = computed(() => getCompanyWebsitePublicPagePath(props.locale, 'downloads'));
+const { openInquiryModal } = useCompanyWebsiteSiteSettings();
+const inquiryProductLabel = computed(() => {
+  if (!product.value) return '';
+  return product.value.modelNumber
+    ? `${product.value.modelNumber} · ${product.value.name}`
+    : product.value.name;
+});
 const selectedImageIndex = ref(0);
 const activeGalleryImage = computed(() => {
   const images = product.value?.images || [];
@@ -149,10 +155,14 @@ useHead(() => ({
               </p>
 
               <div class="product-detail-actions">
-                <a class="button button--accent" :href="contactPath">
+                <button
+                  type="button"
+                  class="button button--accent"
+                  @click="openInquiryModal(inquiryProductLabel)"
+                >
                   {{ isEnglish ? 'Discuss this product' : '咨询这款产品' }}
                   <ArrowRight :size="17" aria-hidden="true" />
-                </a>
+                </button>
                 <NuxtLink class="product-detail-download" :to="downloadsPath">
                   {{ isEnglish ? 'Download catalogs (PDF)' : '下载产品图册（PDF）' }}
                   <ArrowUpRight :size="15" aria-hidden="true" />
@@ -196,10 +206,14 @@ useHead(() => ({
             <p class="section-eyebrow section-eyebrow--light">{{ isEnglish ? 'OEM / ODM' : 'OEM / ODM 定制合作' }}</p>
             <h2>{{ isEnglish ? 'Discuss this specification with our team' : '和风展红团队沟通具体配置' }}</h2>
           </div>
-          <a class="button button--accent" :href="contactPath">
+          <button
+            type="button"
+            class="button button--accent"
+            @click="openInquiryModal(inquiryProductLabel)"
+          >
             {{ isEnglish ? 'Contact the factory' : '联系工厂' }}
             <ArrowRight :size="16" aria-hidden="true" />
-          </a>
+          </button>
         </div>
       </section>
     </main>

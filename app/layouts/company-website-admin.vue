@@ -8,6 +8,7 @@ import {
   FolderTree,
   LayoutDashboard,
   LogOut,
+  MessageSquareText,
   Package,
   Share2,
   ShieldCheck,
@@ -37,6 +38,7 @@ const adminNavIcons = {
   [companyWebsiteAdminPages.products.name]: Package,
   [companyWebsiteAdminPages.categories.name]: FolderTree,
   [companyWebsiteAdminPages.downloads.name]: FileDown,
+  [companyWebsiteAdminPages.inquiries.name]: MessageSquareText,
   [companyWebsiteAdminPages.settings.name]: Share2,
   [companyWebsiteAdminPages.accounts.name]: ShieldCheck,
 } as const;

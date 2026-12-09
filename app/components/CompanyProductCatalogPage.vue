@@ -55,7 +55,7 @@ const productIndexPath = computed(() => getCompanyWebsitePublicProductPath(props
 const alternateLanguagePath = computed(() => props.categorySlug
   ? getCompanyWebsitePublicProductPath(isEnglish.value ? 'zh-CN' : 'en', props.categorySlug)
   : undefined);
-const contactPath = computed(() => getCompanyWebsitePublicPagePath(props.locale, 'contact'));
+const { openInquiryModal } = useCompanyWebsiteSiteSettings();
 
 useSeoMeta({
   title: () => `${pageTitle.value} | ${isEnglish.value ? 'Fengzhanhong Composites' : '风展红复材'}`,
@@ -150,10 +150,14 @@ useHead(() => ({
             <PackageOpen :size="36" :stroke-width="1.4" aria-hidden="true" />
             <h2>{{ isEnglish ? 'Product information is being prepared' : '产品资料正在整理' }}</h2>
             <p>{{ isEnglish ? 'Contact our team to discuss product development and custom programs.' : '欢迎联系风展红团队，沟通产品开发与定制合作。' }}</p>
-            <NuxtLink class="button button--accent" :to="contactPath">
+            <button
+              type="button"
+              class="button button--accent"
+              @click="openInquiryModal(selectedCategory?.name)"
+            >
               {{ isEnglish ? 'Contact the factory' : '联系工厂' }}
               <ArrowRight :size="16" aria-hidden="true" />
-            </NuxtLink>
+            </button>
           </div>
         </div>
       </section>
@@ -164,10 +168,14 @@ useHead(() => ({
             <p class="section-eyebrow section-eyebrow--light">{{ isEnglish ? 'OEM / ODM' : 'OEM / ODM 定制合作' }}</p>
             <h2>{{ isEnglish ? 'Build your next carbon product program' : '为您的品牌开发下一款碳纤维产品' }}</h2>
           </div>
-          <NuxtLink class="button button--accent" :to="contactPath">
+          <button
+            type="button"
+            class="button button--accent"
+            @click="openInquiryModal(selectedCategory?.name)"
+          >
             {{ isEnglish ? 'Discuss a project' : '沟通合作项目' }}
             <ArrowRight :size="16" aria-hidden="true" />
-          </NuxtLink>
+          </button>
         </div>
       </section>
     </main>

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowUpRight, FileDown, FolderTree, Package, Share2, ShieldCheck } from '@lucide/vue';
+import { ArrowUpRight, FileDown, FolderTree, MessageSquareText, Package, Share2, ShieldCheck } from '@lucide/vue';
 import {
   companyWebsiteAdminNavigationGroups,
   companyWebsiteAdminPages,
@@ -7,6 +7,7 @@ import {
 import type {
   CompanyProductAdminCatalogPayload,
   CompanyWebsiteAdminDocumentPayload,
+  CompanyWebsiteAdminInquiryPayload,
 } from '~/types/company-product-catalog';
 
 definePageMeta({ layout: 'company-website-admin' });
@@ -20,12 +21,14 @@ const catalogStats = reactive({
   draftProducts: 0,
   totalCategories: 0,
   publishedDocuments: 0,
+  newInquiries: 0,
 });
 
 const cardIcons = {
   [companyWebsiteAdminPages.products.name]: Package,
   [companyWebsiteAdminPages.categories.name]: FolderTree,
   [companyWebsiteAdminPages.downloads.name]: FileDown,
+  [companyWebsiteAdminPages.inquiries.name]: MessageSquareText,
   [companyWebsiteAdminPages.settings.name]: Share2,
   [companyWebsiteAdminPages.accounts.name]: ShieldCheck,
 } as const;
@@ -35,15 +38,17 @@ async function loadOverviewStatistics(): Promise<void> {
   loadingStats.value = true;
   statsError.value = '';
   try {
-    const [catalogResult, documentResult] = await Promise.all([
+    const [catalogResult, documentResult, inquiryResult] = await Promise.all([
       $fetch<CompanyProductAdminCatalogPayload>('/api/admin/catalog'),
       $fetch<CompanyWebsiteAdminDocumentPayload>('/api/admin/documents'),
+      $fetch<CompanyWebsiteAdminInquiryPayload>('/api/admin/inquiries'),
     ]);
     catalogStats.totalProducts = catalogResult.products.length;
     catalogStats.publishedProducts = catalogResult.products.filter((item) => item.status === 'published').length;
     catalogStats.draftProducts = catalogResult.products.filter((item) => item.status === 'draft').length;
     catalogStats.totalCategories = catalogResult.categories.length;
     catalogStats.publishedDocuments = documentResult.documents.filter((item) => item.status === 'published').length;
+    catalogStats.newInquiries = inquiryResult.inquiries.filter((item) => item.status === 'new').length;
   } catch (error) {
     statsError.value = error instanceof Error && error.message
       ? error.message
@@ -99,6 +104,11 @@ onMounted(loadOverviewStatistics);
         <span>PDF 资料</span>
         <strong class="is-green">{{ loadingStats ? '—' : catalogStats.publishedDocuments }}</strong>
         <small>已发布供官网访客下载</small>
+      </article>
+      <article class="admin-stat-card">
+        <span>待跟进询盘</span>
+        <strong class="is-amber">{{ loadingStats ? '—' : catalogStats.newInquiries }}</strong>
+        <small>来自官网弹窗表单留言</small>
       </article>
     </section>
 
