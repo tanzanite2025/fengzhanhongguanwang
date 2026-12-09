@@ -14,6 +14,16 @@ export const companyWebsiteAdminPages = {
     title: '产品分类',
     description: '维护产品分类名称、中英文介绍和展示顺序。',
   },
+  downloads: {
+    name: 'admin-downloads',
+    title: '资料下载',
+    description: '上传并管理官网公开下载的 PDF 产品图册与技术手册。',
+  },
+  settings: {
+    name: 'admin-settings',
+    title: '联系与社交',
+    description: '配置联系电话、微信二维码及各社交平台图标展示。',
+  },
   accounts: {
     name: 'admin-accounts',
     title: '账号与权限',
@@ -22,6 +32,14 @@ export const companyWebsiteAdminPages = {
 } as const;
 
 export const companyWebsiteAdminNavigationGroups = [
-  { title: '内容管理', pages: [companyWebsiteAdminPages.products, companyWebsiteAdminPages.categories] },
+  {
+    title: '内容管理',
+    pages: [
+      companyWebsiteAdminPages.products,
+      companyWebsiteAdminPages.categories,
+      companyWebsiteAdminPages.downloads,
+      companyWebsiteAdminPages.settings,
+    ],
+  },
   { title: '系统管理', pages: [companyWebsiteAdminPages.accounts] },
 ] as const;

@@ -1,10 +1,13 @@
 <script setup lang="ts">
-import { ArrowUpRight, FolderTree, Package, ShieldCheck } from '@lucide/vue';
+import { ArrowUpRight, FileDown, FolderTree, Package, Share2, ShieldCheck } from '@lucide/vue';
 import {
   companyWebsiteAdminNavigationGroups,
   companyWebsiteAdminPages,
 } from '~/data/company-website-admin-navigation';
-import type { CompanyProductAdminCatalogPayload } from '~/types/company-product-catalog';
+import type {
+  CompanyProductAdminCatalogPayload,
+  CompanyWebsiteAdminDocumentPayload,
+} from '~/types/company-product-catalog';
 
 definePageMeta({ layout: 'company-website-admin' });
 
@@ -16,11 +19,14 @@ const catalogStats = reactive({
   publishedProducts: 0,
   draftProducts: 0,
   totalCategories: 0,
+  publishedDocuments: 0,
 });
 
 const cardIcons = {
   [companyWebsiteAdminPages.products.name]: Package,
   [companyWebsiteAdminPages.categories.name]: FolderTree,
+  [companyWebsiteAdminPages.downloads.name]: FileDown,
+  [companyWebsiteAdminPages.settings.name]: Share2,
   [companyWebsiteAdminPages.accounts.name]: ShieldCheck,
 } as const;
 
@@ -29,11 +35,15 @@ async function loadOverviewStatistics(): Promise<void> {
   loadingStats.value = true;
   statsError.value = '';
   try {
-    const result = await $fetch<CompanyProductAdminCatalogPayload>('/api/admin/catalog');
-    catalogStats.totalProducts = result.products.length;
-    catalogStats.publishedProducts = result.products.filter((item) => item.status === 'published').length;
-    catalogStats.draftProducts = result.products.filter((item) => item.status === 'draft').length;
-    catalogStats.totalCategories = result.categories.length;
+    const [catalogResult, documentResult] = await Promise.all([
+      $fetch<CompanyProductAdminCatalogPayload>('/api/admin/catalog'),
+      $fetch<CompanyWebsiteAdminDocumentPayload>('/api/admin/documents'),
+    ]);
+    catalogStats.totalProducts = catalogResult.products.length;
+    catalogStats.publishedProducts = catalogResult.products.filter((item) => item.status === 'published').length;
+    catalogStats.draftProducts = catalogResult.products.filter((item) => item.status === 'draft').length;
+    catalogStats.totalCategories = catalogResult.categories.length;
+    catalogStats.publishedDocuments = documentResult.documents.filter((item) => item.status === 'published').length;
   } catch (error) {
     statsError.value = error instanceof Error && error.message
       ? error.message
@@ -84,6 +94,11 @@ onMounted(loadOverviewStatistics);
         <span>产品分类</span>
         <strong>{{ loadingStats ? '—' : catalogStats.totalCategories }}</strong>
         <small>用于组织官网目录结构</small>
+      </article>
+      <article class="admin-stat-card">
+        <span>PDF 资料</span>
+        <strong class="is-green">{{ loadingStats ? '—' : catalogStats.publishedDocuments }}</strong>
+        <small>已发布供官网访客下载</small>
       </article>
     </section>
 
@@ -148,7 +163,7 @@ onMounted(loadOverviewStatistics);
 .admin-overview__metrics {
   display: grid;
   gap: 14px;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
 }
 
 .admin-stat-card {
@@ -255,7 +270,13 @@ onMounted(loadOverviewStatistics);
   line-height: 1.6;
 }
 
-@media (max-width: 900px) {
+@media (max-width: 1180px) {
+  .admin-overview__metrics {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 720px) {
   .admin-overview__metrics {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }

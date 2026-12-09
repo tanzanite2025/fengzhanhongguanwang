@@ -1,6 +1,7 @@
 import type {
   CompanyProductAdminCategory,
   CompanyProductAdminRecord,
+  CompanyProductCategorySpecTemplateField,
   CompanyProductImage,
   CompanyProductSpecification,
 } from '~/types/company-product-catalog';
@@ -99,6 +100,29 @@ function normalizeCompanyProductSpecifications(value: unknown): CompanyProductSp
     .filter((specification) => specification.labelZh || specification.labelEn || specification.value || specification.unit);
 }
 
+function normalizeCompanyProductCategorySpecTemplate(
+  value: unknown,
+): CompanyProductCategorySpecTemplateField[] {
+  if (value === undefined || value === null) return [];
+  if (!Array.isArray(value) || value.length > 40) {
+    throw invalidCompanyProductInput('A category can contain at most 40 specification template fields');
+  }
+
+  return value
+    .filter((candidate) => candidate !== null && typeof candidate === 'object' && !Array.isArray(candidate))
+    .map((candidate, index) => {
+      const field = candidate as Record<string, unknown>;
+      return {
+        labelZh: normalizeCompanyProductText(field.labelZh ?? '', `Template field ${index + 1} Chinese name`, 100),
+        labelEn: normalizeCompanyProductText(field.labelEn ?? '', `Template field ${index + 1} English name`, 100),
+        unit: normalizeCompanyProductText(field.unit ?? '', `Template field ${index + 1} unit`, 32),
+        placeholderZh: normalizeCompanyProductText(field.placeholderZh ?? '', `Template field ${index + 1} Chinese placeholder`, 120),
+        placeholderEn: normalizeCompanyProductText(field.placeholderEn ?? '', `Template field ${index + 1} English placeholder`, 120),
+      };
+    })
+    .filter((field) => field.labelZh || field.labelEn);
+}
+
 export function validateCompanyProductCategoryInput(
   value: unknown,
 ): Omit<CompanyProductAdminCategory, 'id' | 'productCount'> {
@@ -116,6 +140,7 @@ export function validateCompanyProductCategoryInput(
     coverImage: normalizeCompanyProductImageUrl(category.coverImage ?? ''),
     sortOrder: normalizeCompanyProductSortOrder(category.sortOrder),
     status: normalizeCompanyProductStatus(category.status),
+    specTemplate: normalizeCompanyProductCategorySpecTemplate(category.specTemplate ?? []),
   };
 }
 

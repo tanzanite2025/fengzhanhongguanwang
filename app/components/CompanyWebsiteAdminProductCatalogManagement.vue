@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { ImagePlus, Plus, Save, Search, Trash2, UploadCloud } from '@lucide/vue';
+import { ImagePlus, Layers, Plus, Save, Search, Trash2, UploadCloud } from '@lucide/vue';
 import { companyWebsiteAdminPages } from '~/data/company-website-admin-navigation';
 import type {
   CompanyProductAdminCatalogPayload,
   CompanyProductAdminCategory,
   CompanyProductAdminMutation,
   CompanyProductAdminRecord,
+  CompanyProductCategorySpecTemplateField,
   CompanyProductImage,
   CompanyProductSpecification,
 } from '~/types/company-product-catalog';
@@ -38,6 +39,7 @@ const categoryForm = reactive({
   coverImage: '',
   sortOrder: 0,
   status: 'published' as 'draft' | 'published' | 'archived',
+  specTemplate: [] as CompanyProductCategorySpecTemplateField[],
 });
 
 const productForm = reactive({
@@ -70,6 +72,7 @@ const productForm = reactive({
 
 const selectedCategory = computed(() => categories.value.find((category) => category.id === selectedCategoryId.value));
 const selectedProduct = computed(() => products.value.find((product) => product.id === selectedProductId.value));
+const selectedProductCategory = computed(() => categories.value.find((category) => category.id === productForm.categoryId));
 const productSearchQuery = ref('');
 const productStatusFilter = ref<'all' | 'published' | 'draft'>('all');
 const filteredProducts = computed(() => {
@@ -136,6 +139,7 @@ function startNewCompanyProductCategory(): void {
   Object.assign(categoryForm, {
     id: '', slug: '', nameZh: '', nameEn: '', descriptionZh: '', descriptionEn: '',
     coverImage: '', sortOrder: categories.value.length * 10, status: 'published',
+    specTemplate: [],
   });
 }
 
@@ -153,20 +157,35 @@ function editCompanyProductCategory(category: CompanyProductAdminCategory): void
     coverImage: category.coverImage,
     sortOrder: category.sortOrder,
     status: category.status,
+    specTemplate: (category.specTemplate || []).map((field) => ({ ...field })),
   });
+}
+
+function buildSpecificationsFromCategoryTemplate(
+  category: CompanyProductAdminCategory | undefined,
+): CompanyProductSpecification[] {
+  if (!category?.specTemplate?.length) return [];
+  return category.specTemplate.map((field) => ({
+    labelZh: field.labelZh,
+    labelEn: field.labelEn,
+    value: '',
+    unit: field.unit,
+  }));
 }
 
 function startNewCompanyWebsiteProduct(): void {
   clearMessages();
   isCreatingProduct.value = true;
   selectedProductId.value = '';
+  const defaultCategory = categories.value[0];
   Object.assign(productForm, {
-    id: '', categoryId: categories.value[0]?.id || '', slug: '', modelNumber: '',
+    id: '', categoryId: defaultCategory?.id || '', slug: '', modelNumber: '',
     nameZh: '', nameEn: '', summaryZh: '', summaryEn: '', descriptionZh: '', descriptionEn: '',
     usageZh: '', usageEn: '', customizationZh: '', customizationEn: '',
     specificationNoteZh: '图册数据为示例参数，实际配置以双方确认的项目规格为准。',
     specificationNoteEn: 'Catalog values are examples. Confirm final specifications for each project.',
-    specifications: [], images: [], sortOrder: products.value.length * 10, featured: false,
+    specifications: buildSpecificationsFromCategoryTemplate(defaultCategory),
+    images: [], sortOrder: products.value.length * 10, featured: false,
     status: 'draft', metaTitleZh: '', metaTitleEn: '', metaDescriptionZh: '', metaDescriptionEn: '',
   });
 }
@@ -199,6 +218,7 @@ async function saveCompanyProductCategory(): Promise<void> {
         coverImage: categoryForm.coverImage,
         sortOrder: categoryForm.sortOrder,
         status: categoryForm.status,
+        specTemplate: categoryForm.specTemplate,
       },
     };
     const result = await $fetch<CompanyProductAdminCatalogPayload>('/api/admin/catalog', { method: 'POST', body: operation });
@@ -287,6 +307,56 @@ async function uploadCompanyProductImage(event: Event, target: 'product' | 'cate
   }
 }
 
+function addCompanyCategorySpecTemplateField(): void {
+  categoryForm.specTemplate.push({
+    labelZh: '',
+    labelEn: '',
+    unit: '',
+    placeholderZh: '',
+    placeholderEn: '',
+  });
+}
+
+function applyCategorySpecTemplateToProduct(): void {
+  const template = selectedProductCategory.value?.specTemplate || [];
+  if (!template.length) return;
+  const existingKeys = new Set(
+    productForm.specifications.flatMap((item) => [item.labelZh.trim(), item.labelEn.trim()].filter(Boolean)),
+  );
+  for (const field of template) {
+    if (existingKeys.has(field.labelZh.trim()) || (field.labelEn && existingKeys.has(field.labelEn.trim()))) {
+      continue;
+    }
+    productForm.specifications.push({
+      labelZh: field.labelZh,
+      labelEn: field.labelEn,
+      value: '',
+      unit: field.unit,
+    });
+  }
+}
+
+function getSpecificationValuePlaceholder(specification: CompanyProductSpecification): string {
+  const template = selectedProductCategory.value?.specTemplate || [];
+  const matched = template.find(
+    (field) =>
+      (field.labelZh && field.labelZh === specification.labelZh)
+      || (field.labelEn && field.labelEn === specification.labelEn),
+  );
+  return matched?.placeholderZh || '参数值';
+}
+
+watch(
+  () => productForm.categoryId,
+  (newCategoryId, previousCategoryId) => {
+    if (!isCreatingProduct.value || !newCategoryId || newCategoryId === previousCategoryId) return;
+    const hasAnyValue = productForm.specifications.some((item) => item.value.trim() !== '');
+    if (hasAnyValue) return;
+    const nextCategory = categories.value.find((category) => category.id === newCategoryId);
+    productForm.specifications = buildSpecificationsFromCategoryTemplate(nextCategory);
+  },
+);
+
 function addCompanyProductSpecification(): void {
   productForm.specifications.push({ labelZh: '', labelEn: '', value: '', unit: '' });
 }
@@ -344,6 +414,21 @@ onMounted(refreshCompanyProductAdminCatalog);
               <label class="product-admin-upload-button"><UploadCloud :size="17" /> {{ uploading ? '正在上传…' : '上传分类封面' }}<input type="file" accept="image/jpeg,image/png,image/webp" :disabled="uploading" @change="uploadCompanyProductImage($event, 'category')"></label>
               <label class="product-admin-field"><span>发布状态</span><select v-model="categoryForm.status"><option value="draft">草稿</option><option value="published">已发布</option><option value="archived">已归档</option></select></label>
             </div>
+            <section class="product-admin-editor-section">
+              <div class="product-admin-editor-section__heading">
+                <div><span class="product-admin-kicker">STRUCTURED SPEC TEMPLATE</span><h3>结构化规格字段模板</h3></div>
+                <button class="product-admin-secondary-button" type="button" @click="addCompanyCategorySpecTemplateField"><Plus :size="15" /> 添加字段</button>
+              </div>
+              <p class="product-admin-muted">定义该分类下产品的标准参数字段。新建产品或点击“按分类模板补全参数”时会自动带入，支持随时调整。</p>
+              <div v-for="(field, index) in categoryForm.specTemplate" :key="index" class="product-admin-spec-row">
+                <input v-model="field.labelZh" aria-label="中文参数名称" placeholder="中文参数名">
+                <input v-model="field.labelEn" aria-label="英文参数名称" placeholder="English label">
+                <input v-model="field.placeholderZh" aria-label="填写示例提示" placeholder="填写提示（如：45）">
+                <input v-model="field.unit" aria-label="默认单位" placeholder="单位">
+                <button class="product-admin-icon-button" type="button" aria-label="删除字段" @click="categoryForm.specTemplate.splice(index, 1)"><Trash2 :size="15" /></button>
+              </div>
+              <p v-if="!categoryForm.specTemplate.length" class="product-admin-muted">当前分类尚未设置结构化规格模板，可点击右上角“添加字段”。</p>
+            </section>
             <div class="product-admin-editor__footer"><span>分类下已有产品时不能直接删除。</span><button class="product-admin-primary-button" type="submit" :disabled="saving"><Save :size="16" /> {{ saving ? '正在保存…' : '保存分类' }}</button></div>
           </form>
           <div v-else class="product-admin-empty-editor"><ImagePlus :size="28" /><h2>选择或新增分类</h2><p>分类用于组织产品目录，并可单独维护中英文介绍。</p></div>
@@ -399,12 +484,12 @@ onMounted(refreshCompanyProductAdminCatalog);
               <label class="product-admin-field"><span>英文定制说明</span><textarea v-model="productForm.customizationEn" rows="2"></textarea></label>
             </div>
 
-            <section class="product-admin-editor-section"><div class="product-admin-editor-section__heading"><div><span class="product-admin-kicker">SPECIFICATIONS</span><h3>技术规格</h3></div><button class="product-admin-secondary-button" type="button" @click="addCompanyProductSpecification"><Plus :size="15" /> 添加参数</button></div>
+            <section class="product-admin-editor-section"><div class="product-admin-editor-section__heading"><div><span class="product-admin-kicker">SPECIFICATIONS</span><h3>技术规格</h3></div><div class="product-admin-editor-section__actions"><button v-if="selectedProductCategory?.specTemplate?.length" class="product-admin-secondary-button" type="button" @click="applyCategorySpecTemplateToProduct"><Layers :size="15" /> 按分类模板补全参数</button><button class="product-admin-secondary-button" type="button" @click="addCompanyProductSpecification"><Plus :size="15" /> 添加参数</button></div></div>
               <p class="product-admin-muted">按型号填写已确认的参数和值，单位单独填写；示例值请在发布前核实。</p>
               <div v-for="(specification, index) in productForm.specifications" :key="index" class="product-admin-spec-row">
                 <input v-model="specification.labelZh" aria-label="中文参数名称" placeholder="中文名称">
                 <input v-model="specification.labelEn" aria-label="英文参数名称" placeholder="English label">
-                <input v-model="specification.value" aria-label="参数值" placeholder="参数值">
+                <input v-model="specification.value" aria-label="参数值" :placeholder="getSpecificationValuePlaceholder(specification)">
                 <input v-model="specification.unit" aria-label="单位" placeholder="单位">
                 <button class="product-admin-icon-button" type="button" aria-label="删除参数" @click="productForm.specifications.splice(index, 1)"><Trash2 :size="15" /></button>
               </div>

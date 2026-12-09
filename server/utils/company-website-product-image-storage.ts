@@ -44,6 +44,19 @@ export async function removeExpiredUnreferencedCompanyProductImages(
       referencedImageUrls.add(imageUrl);
     }
   }
+  const siteSettingsRow = database.prepare(
+    "SELECT value_json FROM company_site_settings WHERE key = 'contact_channels'",
+  ).get() as { value_json: string } | undefined;
+  if (siteSettingsRow) {
+    try {
+      const parsed = JSON.parse(siteSettingsRow.value_json) as { wechatQrImage?: unknown };
+      if (typeof parsed.wechatQrImage === 'string' && parsed.wechatQrImage) {
+        referencedImageUrls.add(parsed.wechatQrImage);
+      }
+    } catch {
+      // Ignore malformed JSON during cleanup scan
+    }
+  }
 
   const expirationTime = Date.now() - unusedCompanyProductImageRetentionMilliseconds;
   for (const imageFile of imageFiles) {

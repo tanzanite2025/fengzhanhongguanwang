@@ -1,4 +1,42 @@
-export const initialCompanyWebsiteProductCategories = [
+import type { CompanyProductCategorySpecTemplateField } from '~/types/company-product-catalog';
+
+export const carbonRimCategorySpecTemplate: CompanyProductCategorySpecTemplateField[] = [
+  { labelZh: '产品类别', labelEn: 'Rim Category', unit: '', placeholderZh: '例如：公路碟刹 / 登山车圈', placeholderEn: 'e.g. Road Disc / MTB Rim' },
+  { labelZh: '适配场景', labelEn: 'Discipline', unit: '', placeholderZh: '例如：CX / GRAVEL / XC / AM / ENDURO', placeholderEn: 'e.g. CX / GRAVEL / XC / AM / ENDURO' },
+  { labelZh: '产品版本', labelEn: 'Build Version', unit: '', placeholderZh: '例如：普通版 / 轻量版', placeholderEn: 'e.g. Standard / Lightweight' },
+  { labelZh: '适用轮径', labelEn: 'Wheel Size', unit: '', placeholderZh: '例如：700C / 29ER / 27.5ER', placeholderEn: 'e.g. 700C / 29ER / 27.5ER' },
+  { labelZh: '车圈结构', labelEn: 'Rim Structure', unit: '', placeholderZh: '例如：Tubeless / Hookless', placeholderEn: 'e.g. Tubeless / Hookless' },
+  { labelZh: '框高', labelEn: 'Rim Depth', unit: 'mm', placeholderZh: '例如：45', placeholderEn: 'e.g. 45' },
+  { labelZh: '车圈内宽', labelEn: 'Inner Width', unit: 'mm', placeholderZh: '例如：21', placeholderEn: 'e.g. 21' },
+  { labelZh: '车圈外宽', labelEn: 'Outer Width', unit: 'mm', placeholderZh: '例如：28', placeholderEn: 'e.g. 28' },
+  { labelZh: '车圈重量', labelEn: 'Rim Weight', unit: 'g', placeholderZh: '例如：400 ± 15', placeholderEn: 'e.g. 400 ± 15' },
+  { labelZh: 'ERD 值', labelEn: 'ERD', unit: 'mm', placeholderZh: '例如：552', placeholderEn: 'e.g. 552' },
+  { labelZh: '最大胎压', labelEn: 'Max Tire Pressure', unit: 'psi', placeholderZh: '例如：120', placeholderEn: 'e.g. 120' },
+  { labelZh: '辐条孔数', labelEn: 'Spoke Holes', unit: 'H', placeholderZh: '例如：20 / 21 / 24（可定制）', placeholderEn: 'e.g. 20 / 21 / 24 (Custom)' },
+];
+
+export const builtInCarbonRimCategoryDefinition = {
+  slug: 'carbon-rims',
+  nameZh: '碳纤维车圈',
+  nameEn: 'Carbon Fiber Rims',
+  descriptionZh: '涵盖公路碟刹、Gravel、山地越野及铁三场地的碳纤维单体车圈，提供截型尺寸、ERD、最大胎压与多版本重量规格。',
+  descriptionEn: 'Carbon fiber bicycle rims for road disc, gravel, mountain, and triathlon/track builds, with cross-section dimensions, ERD, max tire pressure, and build weight specs.',
+  coverImage: '/images/carbon-road-wheelset-production-example.webp',
+  sortOrder: 5,
+  specTemplate: carbonRimCategorySpecTemplate,
+};
+
+export const initialCompanyWebsiteProductCategories: Array<{
+  slug: string;
+  nameZh: string;
+  nameEn: string;
+  descriptionZh: string;
+  descriptionEn: string;
+  coverImage: string;
+  sortOrder: number;
+  specTemplate?: CompanyProductCategorySpecTemplateField[];
+}> = [
+  builtInCarbonRimCategoryDefinition,
   {
     slug: 'road',
     nameZh: '公路车轮组',

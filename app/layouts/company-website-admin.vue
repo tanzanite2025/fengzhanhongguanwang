@@ -4,10 +4,12 @@ import {
   ExternalLink,
   Eye,
   EyeOff,
+  FileDown,
   FolderTree,
   LayoutDashboard,
   LogOut,
   Package,
+  Share2,
   ShieldCheck,
 } from '@lucide/vue';
 import { companyWebsiteAdminNavigationGroups, companyWebsiteAdminPages } from '~/data/company-website-admin-navigation';
@@ -34,6 +36,8 @@ const adminNavIcons = {
   [companyWebsiteAdminPages.home.name]: LayoutDashboard,
   [companyWebsiteAdminPages.products.name]: Package,
   [companyWebsiteAdminPages.categories.name]: FolderTree,
+  [companyWebsiteAdminPages.downloads.name]: FileDown,
+  [companyWebsiteAdminPages.settings.name]: Share2,
   [companyWebsiteAdminPages.accounts.name]: ShieldCheck,
 } as const;
 

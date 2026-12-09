@@ -103,6 +103,20 @@ async function verifyBackupImageReferences(stagingDirectory) {
         if (image && typeof image.url === 'string') referencedImageUrls.push(image.url);
       }
     }
+    const settingsTableExists = snapshotDatabase.prepare(
+      "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'company_site_settings'",
+    ).get();
+    if (settingsTableExists) {
+      const settingsRow = snapshotDatabase.prepare(
+        "SELECT value_json FROM company_site_settings WHERE key = 'contact_channels'",
+      ).get();
+      if (settingsRow) {
+        const parsed = JSON.parse(settingsRow.value_json);
+        if (parsed && typeof parsed.wechatQrImage === 'string' && parsed.wechatQrImage) {
+          referencedImageUrls.push(parsed.wechatQrImage);
+        }
+      }
+    }
 
     for (const imageUrl of referencedImageUrls) {
       const uploadedImage = uploadedCompanyProductImagePattern.exec(imageUrl);

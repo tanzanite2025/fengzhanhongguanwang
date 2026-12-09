@@ -36,6 +36,7 @@ if (!product.value) {
 const pageTitle = computed(() => product.value?.metaTitle || product.value?.name || 'Fengzhanhong product');
 const pageDescription = computed(() => product.value?.metaDescription || product.value?.summary || '');
 const contactPath = computed(() => getCompanyWebsitePublicPagePath(props.locale, 'contact'));
+const downloadsPath = computed(() => getCompanyWebsitePublicPagePath(props.locale, 'downloads'));
 const selectedImageIndex = ref(0);
 const activeGalleryImage = computed(() => {
   const images = product.value?.images || [];
@@ -152,10 +153,10 @@ useHead(() => ({
                   {{ isEnglish ? 'Discuss this product' : '咨询这款产品' }}
                   <ArrowRight :size="17" aria-hidden="true" />
                 </a>
-                <a class="product-detail-download" :href="contactPath">
-                  {{ isEnglish ? 'Request specifications' : '索取产品资料' }}
+                <NuxtLink class="product-detail-download" :to="downloadsPath">
+                  {{ isEnglish ? 'Download catalogs (PDF)' : '下载产品图册（PDF）' }}
                   <ArrowUpRight :size="15" aria-hidden="true" />
-                </a>
+                </NuxtLink>
               </div>
             </div>
           </div>

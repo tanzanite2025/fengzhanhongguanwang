@@ -31,6 +31,7 @@ services:
       NUXT_ADMIN_SESSION_SECRET: ${NUXT_ADMIN_SESSION_SECRET:?Set a unique website session secret}
       NUXT_ADMIN_TRUSTED_ORIGIN: https://fengzhanhong.com
       NUXT_PUBLIC_SITE_ORIGIN: https://fengzhanhong.com
+      NUXT_TRUST_PROXY: "true"
     volumes:
       - company-website-data:/data
     networks:

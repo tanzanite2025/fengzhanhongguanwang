@@ -94,7 +94,7 @@ async function validateRestoredCompanyProductDatabase() {
   try {
     const integrityResult = database.pragma('integrity_check', { simple: true });
     const schemaVersion = Number(database.pragma('user_version', { simple: true }));
-    if (integrityResult !== 'ok' || schemaVersion > 3) {
+    if (integrityResult !== 'ok' || schemaVersion > 6) {
       throw new Error('Restored product database failed its integrity or version check');
     }
 
@@ -109,6 +109,20 @@ async function validateRestoredCompanyProductDatabase() {
       const productImages = JSON.parse(product.images_json);
       for (const image of productImages) {
         if (image && typeof image.url === 'string') referencedImageUrls.push(image.url);
+      }
+    }
+    const settingsTableExists = database.prepare(
+      "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'company_site_settings'",
+    ).get();
+    if (settingsTableExists) {
+      const settingsRow = database.prepare(
+        "SELECT value_json FROM company_site_settings WHERE key = 'contact_channels'",
+      ).get();
+      if (settingsRow) {
+        const parsed = JSON.parse(settingsRow.value_json);
+        if (parsed && typeof parsed.wechatQrImage === 'string' && parsed.wechatQrImage) {
+          referencedImageUrls.push(parsed.wechatQrImage);
+        }
       }
     }
 

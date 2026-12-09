@@ -9,6 +9,7 @@ export default defineNuxtConfig({
     adminPassword: process.env.NUXT_ADMIN_PASSWORD || (process.env.NODE_ENV === 'production' ? '' : 'change-this-local-admin-password'),
     adminSessionSecret: process.env.NUXT_ADMIN_SESSION_SECRET || (process.env.NODE_ENV === 'production' ? '' : 'local-development-session-secret-change-this-value'),
     adminTrustedOrigin: process.env.NUXT_ADMIN_TRUSTED_ORIGIN || '',
+    trustProxy: process.env.NUXT_TRUST_PROXY === 'true' || process.env.NUXT_TRUST_PROXY === '1',
     public: {
       siteOrigin: process.env.NUXT_PUBLIC_SITE_ORIGIN || '',
     },

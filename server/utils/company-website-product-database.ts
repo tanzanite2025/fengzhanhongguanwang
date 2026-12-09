@@ -4,6 +4,7 @@ import { dirname, resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import type { H3Event } from 'h3';
 import {
+  builtInCarbonRimCategoryDefinition,
   initialCompanyWebsiteProductCategories,
   initialCompanyWebsiteProducts,
 } from '../data/company-website-initial-product-catalog';
@@ -14,11 +15,15 @@ import type {
   CompanyProductAdminRecord,
   CompanyProductCatalogPayload,
   CompanyProductCategory,
+  CompanyProductCategorySpecTemplateField,
   CompanyProductDetail,
   CompanyProductImage,
   CompanyProductLocale,
   CompanyProductSpecification,
   CompanyProductSummary,
+  CompanyWebsiteAdminDocument,
+  CompanyWebsitePublicDocument,
+  CompanyWebsiteSiteSettings,
 } from '~/types/company-product-catalog';
 
 interface ProductCategoryDatabaseRow {
@@ -31,6 +36,7 @@ interface ProductCategoryDatabaseRow {
   cover_image: string;
   sort_order: number;
   status: string;
+  spec_template_json: string;
   product_count: number;
 }
 
@@ -67,6 +73,37 @@ interface ProductDatabaseRow {
   updated_at: string;
 }
 
+interface CompanyDocumentDatabaseRow {
+  id: string;
+  slug: string;
+  title_zh: string;
+  title_en: string;
+  description_zh: string;
+  description_en: string;
+  category_label_zh: string;
+  category_label_en: string;
+  version: string;
+  file_url: string;
+  file_name: string;
+  file_size: number;
+  sort_order: number;
+  status: string;
+  created_at: string;
+  updated_at: string;
+}
+
+const DEFAULT_CONTACT_SITE_SETTINGS: Omit<CompanyWebsiteSiteSettings, 'updatedAt'> = {
+  phone: '+86 17350519795',
+  email: '',
+  wechatId: '',
+  wechatQrImage: '/images/fengzhanhong-wechat-qr.jpg',
+  whatsappUrl: '',
+  facebookUrl: '',
+  instagramUrl: '',
+  youtubeUrl: '',
+  linkedinUrl: '',
+};
+
 const companyProductDatabaseGlobalKey = '__fengzhanhongCompanyProductDatabase';
 type CompanyProductDatabaseGlobal = typeof globalThis & {
   [companyProductDatabaseGlobalKey]?: Database.Database;
@@ -95,6 +132,7 @@ function mapAdminCategory(row: ProductCategoryDatabaseRow): CompanyProductAdminC
     coverImage: row.cover_image,
     sortOrder: row.sort_order,
     status: row.status as CompanyProductAdminCategory['status'],
+    specTemplate: parseProductJson<CompanyProductCategorySpecTemplateField[]>(row.spec_template_json || '[]'),
     productCount: row.product_count,
   };
 }
@@ -285,7 +323,7 @@ function createCompanyProductDatabase(databaseFilePath: string): Database.Databa
   ).get();
   const databaseSchemaVersion = Number(database.pragma('user_version', { simple: true }));
 
-  if (databaseSchemaVersion > 3) {
+  if (databaseSchemaVersion > 6) {
     database.close();
     throw new Error('Product database schema is newer than this application version');
   }
@@ -303,6 +341,7 @@ function createCompanyProductDatabase(databaseFilePath: string): Database.Databa
       cover_image TEXT NOT NULL DEFAULT '',
       sort_order INTEGER NOT NULL DEFAULT 0,
       status TEXT NOT NULL DEFAULT 'published' CHECK(status IN ('draft', 'published', 'archived')),
+      spec_template_json TEXT NOT NULL DEFAULT '[]',
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
     );
@@ -372,13 +411,18 @@ function createCompanyProductDatabase(databaseFilePath: string): Database.Databa
     const now = new Date().toISOString();
     const insertCategory = database.prepare(`
       INSERT INTO product_categories
-        (id, slug, name_zh, name_en, description_zh, description_en, cover_image, sort_order, status, created_at, updated_at)
+        (id, slug, name_zh, name_en, description_zh, description_en, cover_image, sort_order, status, spec_template_json, created_at, updated_at)
       VALUES
-        (@id, @slug, @nameZh, @nameEn, @descriptionZh, @descriptionEn, @coverImage, @sortOrder, 'published', @now, @now)
+        (@id, @slug, @nameZh, @nameEn, @descriptionZh, @descriptionEn, @coverImage, @sortOrder, 'published', @specTemplateJson, @now, @now)
     `);
     const insertStarterCategories = database.transaction(() => {
       for (const category of initialCompanyWebsiteProductCategories) {
-        insertCategory.run({ ...category, id: randomUUID(), now });
+        insertCategory.run({
+          ...category,
+          id: randomUUID(),
+          specTemplateJson: JSON.stringify(category.specTemplate || []),
+          now,
+        });
       }
     });
     insertStarterCategories();
@@ -420,9 +464,124 @@ function createCompanyProductDatabase(databaseFilePath: string): Database.Databa
       }
     });
     insertStarterProducts();
-    database.pragma('user_version = 3');
-  } else if (databaseSchemaVersion < 3) {
-    migrateCompanyProductDatabaseToCompleteProductCatalog(database);
+    database.exec(`
+      CREATE TABLE IF NOT EXISTS company_documents (
+        id TEXT PRIMARY KEY,
+        slug TEXT NOT NULL UNIQUE,
+        title_zh TEXT NOT NULL,
+        title_en TEXT NOT NULL DEFAULT '',
+        description_zh TEXT NOT NULL DEFAULT '',
+        description_en TEXT NOT NULL DEFAULT '',
+        category_label_zh TEXT NOT NULL DEFAULT '',
+        category_label_en TEXT NOT NULL DEFAULT '',
+        version TEXT NOT NULL DEFAULT '',
+        file_url TEXT NOT NULL DEFAULT '',
+        file_name TEXT NOT NULL DEFAULT '',
+        file_size INTEGER NOT NULL DEFAULT 0,
+        sort_order INTEGER NOT NULL DEFAULT 0,
+        status TEXT NOT NULL DEFAULT 'draft' CHECK(status IN ('draft', 'published', 'archived')),
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+
+      CREATE INDEX IF NOT EXISTS company_documents_status_sort
+        ON company_documents(status, sort_order);
+
+      CREATE TABLE IF NOT EXISTS company_site_settings (
+        key TEXT PRIMARY KEY,
+        value_json TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+    `);
+    const settingsNow = new Date().toISOString();
+    database.prepare(
+      'INSERT OR IGNORE INTO company_site_settings (key, value_json, updated_at) VALUES (?, ?, ?)',
+    ).run('contact_channels', JSON.stringify(DEFAULT_CONTACT_SITE_SETTINGS), settingsNow);
+    database.pragma('user_version = 6');
+  } else {
+    if (databaseSchemaVersion < 3) {
+      migrateCompanyProductDatabaseToCompleteProductCatalog(database);
+    }
+    if (databaseSchemaVersion < 4) {
+      database.transaction(() => {
+        const columns = database.prepare('PRAGMA table_info(product_categories)').all() as Array<{ name: string }>;
+        if (!columns.some((column) => column.name === 'spec_template_json')) {
+          database.exec("ALTER TABLE product_categories ADD COLUMN spec_template_json TEXT NOT NULL DEFAULT '[]'");
+        }
+        const now = new Date().toISOString();
+        const existingCarbonRimCategory = database.prepare(
+          'SELECT id, spec_template_json FROM product_categories WHERE slug = ?',
+        ).get(builtInCarbonRimCategoryDefinition.slug) as { id: string; spec_template_json: string } | undefined;
+
+        if (!existingCarbonRimCategory) {
+          database.prepare(`
+            INSERT INTO product_categories (
+              id, slug, name_zh, name_en, description_zh, description_en,
+              cover_image, sort_order, status, spec_template_json, created_at, updated_at
+            ) VALUES (
+              @id, @slug, @nameZh, @nameEn, @descriptionZh, @descriptionEn,
+              @coverImage, @sortOrder, 'published', @specTemplateJson, @now, @now
+            )
+          `).run({
+            ...builtInCarbonRimCategoryDefinition,
+            id: randomUUID(),
+            specTemplateJson: JSON.stringify(builtInCarbonRimCategoryDefinition.specTemplate),
+            now,
+          });
+        } else if (!existingCarbonRimCategory.spec_template_json || existingCarbonRimCategory.spec_template_json === '[]') {
+          database.prepare('UPDATE product_categories SET spec_template_json = ?, updated_at = ? WHERE id = ?').run(
+            JSON.stringify(builtInCarbonRimCategoryDefinition.specTemplate),
+            now,
+            existingCarbonRimCategory.id,
+          );
+        }
+        database.pragma('user_version = 4');
+      })();
+    }
+    if (databaseSchemaVersion < 5) {
+      database.transaction(() => {
+        database.exec(`
+          CREATE TABLE IF NOT EXISTS company_documents (
+            id TEXT PRIMARY KEY,
+            slug TEXT NOT NULL UNIQUE,
+            title_zh TEXT NOT NULL,
+            title_en TEXT NOT NULL DEFAULT '',
+            description_zh TEXT NOT NULL DEFAULT '',
+            description_en TEXT NOT NULL DEFAULT '',
+            category_label_zh TEXT NOT NULL DEFAULT '',
+            category_label_en TEXT NOT NULL DEFAULT '',
+            version TEXT NOT NULL DEFAULT '',
+            file_url TEXT NOT NULL DEFAULT '',
+            file_name TEXT NOT NULL DEFAULT '',
+            file_size INTEGER NOT NULL DEFAULT 0,
+            sort_order INTEGER NOT NULL DEFAULT 0,
+            status TEXT NOT NULL DEFAULT 'draft' CHECK(status IN ('draft', 'published', 'archived')),
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+          );
+
+          CREATE INDEX IF NOT EXISTS company_documents_status_sort
+            ON company_documents(status, sort_order);
+        `);
+        database.pragma('user_version = 5');
+      })();
+    }
+    if (databaseSchemaVersion < 6) {
+      database.transaction(() => {
+        database.exec(`
+          CREATE TABLE IF NOT EXISTS company_site_settings (
+            key TEXT PRIMARY KEY,
+            value_json TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+          );
+        `);
+        const settingsNow = new Date().toISOString();
+        database.prepare(
+          'INSERT OR IGNORE INTO company_site_settings (key, value_json, updated_at) VALUES (?, ?, ?)',
+        ).run('contact_channels', JSON.stringify(DEFAULT_CONTACT_SITE_SETTINGS), settingsNow);
+        database.pragma('user_version = 6');
+      })();
+    }
   }
 
   return database;
@@ -558,13 +717,14 @@ export function saveAdminCompanyProductCategory(
 ): string {
   const now = new Date().toISOString();
   const categoryId = id || randomUUID();
+  const { specTemplate, ...categoryValues } = values;
   database.prepare(`
     INSERT INTO product_categories (
       id, slug, name_zh, name_en, description_zh, description_en,
-      cover_image, sort_order, status, created_at, updated_at
+      cover_image, sort_order, status, spec_template_json, created_at, updated_at
     ) VALUES (
       @id, @slug, @nameZh, @nameEn, @descriptionZh, @descriptionEn,
-      @coverImage, @sortOrder, @status, @now, @now
+      @coverImage, @sortOrder, @status, @specTemplateJson, @now, @now
     )
     ON CONFLICT(id) DO UPDATE SET
       slug = excluded.slug,
@@ -575,8 +735,14 @@ export function saveAdminCompanyProductCategory(
       cover_image = excluded.cover_image,
       sort_order = excluded.sort_order,
       status = excluded.status,
+      spec_template_json = excluded.spec_template_json,
       updated_at = excluded.updated_at
-  `).run({ ...values, id: categoryId, now });
+  `).run({
+    ...categoryValues,
+    specTemplateJson: JSON.stringify(specTemplate || []),
+    id: categoryId,
+    now,
+  });
   return categoryId;
 }
 
@@ -652,4 +818,163 @@ export function deleteAdminCompanyProduct(database: Database.Database, id: strin
   if (result.changes === 0) {
     throw createError({ statusCode: 404, statusMessage: 'Product not found' });
   }
+}
+
+function mapAdminDocument(row: CompanyDocumentDatabaseRow): CompanyWebsiteAdminDocument {
+  return {
+    id: row.id,
+    slug: row.slug,
+    titleZh: row.title_zh,
+    titleEn: row.title_en,
+    descriptionZh: row.description_zh,
+    descriptionEn: row.description_en,
+    categoryLabelZh: row.category_label_zh,
+    categoryLabelEn: row.category_label_en,
+    version: row.version,
+    fileUrl: row.file_url,
+    fileName: row.file_name,
+    fileSize: row.file_size,
+    sortOrder: row.sort_order,
+    status: row.status as CompanyWebsiteAdminDocument['status'],
+    updatedAt: row.updated_at,
+  };
+}
+
+function mapPublicDocument(
+  row: CompanyDocumentDatabaseRow,
+  locale: CompanyProductLocale,
+): CompanyWebsitePublicDocument {
+  return {
+    id: row.id,
+    slug: row.slug,
+    title: locale === 'en' ? (row.title_en || row.title_zh) : row.title_zh,
+    description: locale === 'en' ? (row.description_en || row.description_zh) : row.description_zh,
+    categoryLabel: locale === 'en' ? (row.category_label_en || row.category_label_zh) : row.category_label_zh,
+    version: row.version,
+    fileUrl: row.file_url,
+    fileName: row.file_name,
+    fileSize: row.file_size,
+    updatedAt: row.updated_at,
+  };
+}
+
+export function listPublishedCompanyWebsiteDocuments(
+  database: Database.Database,
+  locale: CompanyProductLocale,
+): CompanyWebsitePublicDocument[] {
+  const rows = database.prepare(`
+    SELECT * FROM company_documents
+    WHERE status = 'published' AND file_url <> ''
+    ORDER BY sort_order ASC, updated_at DESC
+  `).all() as CompanyDocumentDatabaseRow[];
+
+  return rows.map((row) => mapPublicDocument(row, locale));
+}
+
+export function isPublishedCompanyWebsiteDocumentFileUrl(
+  database: Database.Database,
+  fileUrl: string,
+): boolean {
+  const row = database.prepare(`
+    SELECT 1 AS found FROM company_documents
+    WHERE file_url = ? AND status = 'published'
+    LIMIT 1
+  `).get(fileUrl) as { found: number } | undefined;
+
+  return Boolean(row?.found);
+}
+
+export function listAdminCompanyWebsiteDocuments(
+  database: Database.Database,
+): CompanyWebsiteAdminDocument[] {
+  const rows = database.prepare(`
+    SELECT * FROM company_documents
+    ORDER BY sort_order ASC, updated_at DESC
+  `).all() as CompanyDocumentDatabaseRow[];
+
+  return rows.map(mapAdminDocument);
+}
+
+export function saveAdminCompanyWebsiteDocument(
+  database: Database.Database,
+  values: Omit<CompanyWebsiteAdminDocument, 'id' | 'updatedAt'>,
+  id?: string,
+): string {
+  const now = new Date().toISOString();
+  const documentId = id || randomUUID();
+  database.prepare(`
+    INSERT INTO company_documents (
+      id, slug, title_zh, title_en, description_zh, description_en,
+      category_label_zh, category_label_en, version, file_url, file_name,
+      file_size, sort_order, status, created_at, updated_at
+    ) VALUES (
+      @id, @slug, @titleZh, @titleEn, @descriptionZh, @descriptionEn,
+      @categoryLabelZh, @categoryLabelEn, @version, @fileUrl, @fileName,
+      @fileSize, @sortOrder, @status, @now, @now
+    )
+    ON CONFLICT(id) DO UPDATE SET
+      slug = excluded.slug,
+      title_zh = excluded.title_zh,
+      title_en = excluded.title_en,
+      description_zh = excluded.description_zh,
+      description_en = excluded.description_en,
+      category_label_zh = excluded.category_label_zh,
+      category_label_en = excluded.category_label_en,
+      version = excluded.version,
+      file_url = excluded.file_url,
+      file_name = excluded.file_name,
+      file_size = excluded.file_size,
+      sort_order = excluded.sort_order,
+      status = excluded.status,
+      updated_at = excluded.updated_at
+  `).run({ ...values, id: documentId, now });
+  return documentId;
+}
+
+export function deleteAdminCompanyWebsiteDocument(database: Database.Database, id: string): void {
+  const result = database.prepare('DELETE FROM company_documents WHERE id = ?').run(id);
+  if (result.changes === 0) {
+    throw createError({ statusCode: 404, statusMessage: 'Document not found' });
+  }
+}
+
+export function getCompanyWebsiteSiteSettings(
+  database: Database.Database,
+): CompanyWebsiteSiteSettings {
+  const row = database.prepare(
+    'SELECT value_json, updated_at FROM company_site_settings WHERE key = ?',
+  ).get('contact_channels') as { value_json: string; updated_at: string } | undefined;
+
+  if (!row) {
+    return { ...DEFAULT_CONTACT_SITE_SETTINGS, updatedAt: '' };
+  }
+
+  try {
+    const parsed = JSON.parse(row.value_json) as Partial<Omit<CompanyWebsiteSiteSettings, 'updatedAt'>>;
+    return {
+      ...DEFAULT_CONTACT_SITE_SETTINGS,
+      ...parsed,
+      updatedAt: row.updated_at || '',
+    };
+  } catch {
+    return { ...DEFAULT_CONTACT_SITE_SETTINGS, updatedAt: row.updated_at || '' };
+  }
+}
+
+export function saveCompanyWebsiteSiteSettings(
+  database: Database.Database,
+  values: Omit<CompanyWebsiteSiteSettings, 'updatedAt'>,
+): CompanyWebsiteSiteSettings {
+  const now = new Date().toISOString();
+  database.prepare(`
+    INSERT INTO company_site_settings (key, value_json, updated_at)
+    VALUES ('contact_channels', @valueJson, @now)
+    ON CONFLICT(key) DO UPDATE SET
+      value_json = excluded.value_json,
+      updated_at = excluded.updated_at
+  `).run({
+    valueJson: JSON.stringify(values),
+    now,
+  });
+  return { ...values, updatedAt: now };
 }

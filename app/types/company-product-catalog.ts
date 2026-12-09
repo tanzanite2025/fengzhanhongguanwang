@@ -7,6 +7,14 @@ export interface CompanyProductSpecification {
   unit: string;
 }
 
+export interface CompanyProductCategorySpecTemplateField {
+  labelZh: string;
+  labelEn: string;
+  unit: string;
+  placeholderZh: string;
+  placeholderEn: string;
+}
+
 export interface CompanyProductImage {
   url: string;
   altZh: string;
@@ -57,6 +65,7 @@ export interface CompanyProductAdminCategory {
   coverImage: string;
   sortOrder: number;
   status: 'draft' | 'published' | 'archived';
+  specTemplate: CompanyProductCategorySpecTemplateField[];
   productCount: number;
 }
 
@@ -121,4 +130,63 @@ export interface CompanyProductAdminMutation {
   operation: 'create' | 'update' | 'delete';
   id?: string;
   values?: Record<string, unknown>;
+}
+
+export interface CompanyWebsitePublicDocument {
+  id: string;
+  slug: string;
+  title: string;
+  description: string;
+  categoryLabel: string;
+  version: string;
+  fileUrl: string;
+  fileName: string;
+  fileSize: number;
+  updatedAt: string;
+}
+
+export interface CompanyWebsiteAdminDocument {
+  id: string;
+  slug: string;
+  titleZh: string;
+  titleEn: string;
+  descriptionZh: string;
+  descriptionEn: string;
+  categoryLabelZh: string;
+  categoryLabelEn: string;
+  version: string;
+  fileUrl: string;
+  fileName: string;
+  fileSize: number;
+  sortOrder: number;
+  status: 'draft' | 'published' | 'archived';
+  updatedAt: string;
+}
+
+export interface CompanyWebsiteAdminDocumentPayload {
+  documents: CompanyWebsiteAdminDocument[];
+}
+
+export interface CompanyWebsitePublicDocumentPayload {
+  locale: CompanyProductLocale;
+  documents: CompanyWebsitePublicDocument[];
+}
+
+export interface CompanyWebsiteAdminDocumentMutation {
+  operation: 'create' | 'update' | 'delete';
+  id?: string;
+  values?: Record<string, unknown>;
+}
+
+export interface CompanyWebsiteSiteSettings {
+  phone: string;
+  email: string;
+  wechatId: string;
+  wechatQrImage: string;
+  whatsappUrl: string;
+  facebookUrl: string;
+  instagramUrl: string;
+  youtubeUrl: string;
+  linkedinUrl: string;
+  updatedAt: string;
 }

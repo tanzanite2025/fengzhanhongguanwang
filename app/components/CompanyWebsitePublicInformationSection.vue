@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowRight, ArrowUpRight, MapPin } from '@lucide/vue';
+import { ArrowRight, ArrowUpRight, MapPin, Phone, QrCode } from '@lucide/vue';
 import type { CompanyWebsiteCopy } from '~/data/company-showcase-copy';
 import type { CompanyWebsitePublicInformationPage } from '#shared/company-website-public-route-paths';
 
@@ -11,6 +11,9 @@ const props = defineProps<{
 
 const headingLevel = computed(() => props.standalone ? 'h1' : 'h2');
 const mapHref = computed(() => 'https://www.openstreetmap.org/search?query=' + encodeURIComponent(props.content.contact.mapQuery));
+const { settings, openWechatModal } = useCompanyWebsiteSiteSettings();
+const isEnglish = computed(() => props.content.htmlLanguage === 'en');
+const hasWechat = computed(() => Boolean(settings.value.wechatQrImage || settings.value.wechatId));
 </script>
 
 <template>
@@ -123,6 +126,16 @@ const mapHref = computed(() => 'https://www.openstreetmap.org/search?query=' + e
         <p class="contact-details__company">{{ content.contact.companyName }}</p>
         <p class="contact-details__label">{{ content.contact.addressLabel }}</p>
         <address>{{ content.contact.address }}</address>
+        <div v-if="settings.phone || hasWechat" class="contact-details__channels">
+          <a v-if="settings.phone" :href="`tel:${settings.phone.replace(/[^\d+]/g, '')}`">
+            <Phone :size="15" aria-hidden="true" />
+            <span>{{ settings.phone }}</span>
+          </a>
+          <button v-if="hasWechat" type="button" @click="openWechatModal">
+            <QrCode :size="15" aria-hidden="true" />
+            <span>{{ isEnglish ? 'WeChat QR Code' : '微信扫码联系' }}</span>
+          </button>
+        </div>
         <a :href="mapHref" target="_blank" rel="noreferrer">
           <MapPin :size="17" :stroke-width="1.8" aria-hidden="true" />
           {{ content.contact.mapLabel }}
